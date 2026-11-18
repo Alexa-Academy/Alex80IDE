@@ -73,11 +73,11 @@
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,2">
                     <Border Classes="separator" Margin="10,0" />
                     <Button Command="{Binding AssembleCommand}" Classes="tool"
-                            AutomationProperties.Name="Assembla"
-                            ToolTip.Tip="{Binding CommandModifierName, StringFormat='Assembla ({0}+B)'}">
+                            AutomationProperties.Name="{Binding BuildActionLabel}"
+                            ToolTip.Tip="{Binding BuildActionToolTip}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <PathIcon Classes="btnIcon" Data="{DynamicResource AssembleIconData}" />
-                            <TextBlock Text="Assembla" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding BuildActionLabel}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Button Classes="danger tool"
@@ -193,7 +193,7 @@
                                            VerticalAlignment="Top"
                                            Margin="0,10,0,0"
                                            IsVisible="{Binding !HasProject}"
-                                           Text="Nessun progetto aperto: &quot;Assembla&quot; lavora sul sorgente selezionato. Crea un progetto dal menu File per assemblare più file in un unico binario." />
+                                           Text="Nessun progetto aperto. Il comando nella barra lavora sul sorgente selezionato. Crea un progetto per unire più file." />
 
                                 <!-- Le azioni sui file stanno nel menu contestuale, come negli
                                      IDE: le righe restano leggibili anche strette, e i sorgenti

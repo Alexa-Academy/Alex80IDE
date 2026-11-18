@@ -40,6 +40,7 @@ public partial class MainViewModel
             _currentProject = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasProject));
+            NotifyBuildActionChanged();
             OnPropertyChanged(nameof(ProjectTitle));
             OnPropertyChanged(nameof(SettingsScopeText));
             OnPropertyChanged(nameof(TasmCompatibility));
@@ -311,6 +312,7 @@ public partial class MainViewModel
     {
         CurrentProject = null;
         ProjectFiles.Clear();
+        NotifyBuildActionChanged();
         UpdateSettings(settings => settings.LastProjectPath = null);
         AssemblerStatus = "nessuna assemblata";
     }

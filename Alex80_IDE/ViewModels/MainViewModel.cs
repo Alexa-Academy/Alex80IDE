@@ -47,6 +47,7 @@ public partial class MainViewModel : ObservableObject
         {
             _selectedDocument = value;
             OnPropertyChanged();
+            NotifyBuildActionChanged();
             (SaveFileCommand as RelayCommand)?.RaiseCanExecuteChanged();
             (SaveFileAsCommand as RelayCommand)?.RaiseCanExecuteChanged();
             (AssembleCommand as RelayCommand)?.RaiseCanExecuteChanged();
@@ -57,6 +58,19 @@ public partial class MainViewModel : ObservableObject
     public ICommand NewCSourceCommand { get; }
     public ICommand AssembleCommand { get; }
     public ICommand SaveArduinoArrayCommand { get; }
+
+    public string BuildActionLabel => UsesCCompiler ? "Compila C" : "Assembla";
+    public string BuildActionToolTip => $"{BuildActionLabel} ({CommandModifierName}+B)";
+
+    private bool UsesCCompiler => CurrentProject is { } project
+        ? project.Files.Any(SdccBuilder.IsCSource)
+        : SelectedDocument is { } document && SdccBuilder.IsCSource(document.FileName);
+
+    private void NotifyBuildActionChanged()
+    {
+        OnPropertyChanged(nameof(BuildActionLabel));
+        OnPropertyChanged(nameof(BuildActionToolTip));
+    }
 
     /// <summary>"Cmd" su macOS, "Ctrl" altrove: serve a scrivere le scorciatoie nei tooltip.</summary>
     public string CommandModifierName => AppShortcuts.CommandModifierName;
@@ -1590,6 +1604,8 @@ public partial class MainViewModel : ObservableObject
             var path = EnsureSourceExtension(file.Path.LocalPath, extension);
             await File.WriteAllTextAsync(path, SelectedDocument.Text);
             SelectedDocument.MarkSaved(path);
+            NotifyBuildActionChanged();
+            (AssembleCommand as RelayCommand)?.RaiseCanExecuteChanged();
             StartWatchingDocument(SelectedDocument);
         }
     }

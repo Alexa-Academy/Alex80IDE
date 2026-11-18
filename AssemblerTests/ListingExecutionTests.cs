@@ -179,6 +179,13 @@ internal static class ListingExecutionTests
                 vm.SelectedDocument.FileName == "Nuovo.asm" && !vm.CanFollowListingExecution);
             vm.CloseTabCommand.Execute(vm.SelectedDocument);
             Check("azioni iniziali disponibili anche dopo chiusure ripetute", vm.IsWorkspaceEmpty);
+            vm.NewCSourceCommand.Execute(null);
+            Check("nuovo sorgente C rende disponibile Compila C",
+                vm.SelectedDocument.FileName == "Nuovo.c" && vm.BuildActionLabel == "Compila C" &&
+                vm.AssembleCommand.CanExecute(null));
+            vm.NewTabCommand.Execute(null);
+            Check("un sorgente assembly rende disponibile Assembla", vm.BuildActionLabel == "Assembla" &&
+                vm.AssembleCommand.CanExecute(null));
         }
         finally
         {
