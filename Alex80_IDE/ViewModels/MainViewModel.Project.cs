@@ -371,7 +371,7 @@ public partial class MainViewModel
             AllowMultiple = true,
             Filters = new List<FileDialogFilter>
             {
-                new() { Name = "Sorgenti Z80", Extensions = { "asm", "z80", "inc", "s", "txt" } },
+                new() { Name = "Sorgenti Z80", Extensions = { "asm", "z80", "inc", "s", "txt", "c", "h" } },
                 new() { Name = "Tutti i file", Extensions = { "*" } }
             }
         };
@@ -501,12 +501,15 @@ public partial class MainViewModel
 
     // ---------------------------------------------------------------- assemblaggio
 
+    private bool _cBuildInProgress;
+
     /// <summary>
     /// Assembla il progetto aperto (tutti i file, uniti in un'unica immagine di memoria)
     /// oppure, se non c'è nessun progetto, il solo sorgente selezionato.
     /// </summary>
-    private void RunAssembler()
+    private async Task RunAssemblerAsync()
     {
+        if (_cBuildInProgress) return;
         var request = CurrentProject is not null ? CreateProjectBuildRequest() : CreateSingleFileBuildRequest();
         if (request is null)
         {
@@ -514,6 +517,12 @@ public partial class MainViewModel
         }
 
         ResetListingExecution(discardListing: true);
+
+        if (request.Sources.Any(source => SdccBuilder.IsCSource(source.DisplayName)))
+        {
+            await RunSdccAsync(request);
+            return;
+        }
 
         BuildResult result;
         try
@@ -541,7 +550,7 @@ public partial class MainViewModel
         AssemblerStatus = CreateAssemblerStatus(result) + CpuMismatchSuffix;
         (SaveArduinoArrayCommand as RelayCommand)?.RaiseCanExecuteChanged();
 
-        Dispatcher.UIThread.InvokeAsync(() =>
+        _ = Dispatcher.UIThread.InvokeAsync(() =>
         {
             AddressHex = result.FirstAddress.ToString(UseWideAddresses ? "X6" : "X4");
             NumBytes = result.Bytes.Length.ToString();
@@ -551,6 +560,77 @@ public partial class MainViewModel
         });
 
         ShowListing(result.Listing);
+    }
+
+    private async Task RunSdccAsync(BuildRequest request)
+    {
+        _cBuildInProgress = true;
+        (AssembleCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        var previousDocument = SelectedDocument;
+        _fileBytesToWrite = Array.Empty<byte>();
+        (SaveArduinoArrayCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        foreach (var document in OpenDocuments)
+            document.GeneratedAssembly = null;
+
+        try
+        {
+            if (!string.Equals(request.CpuName, "Z80", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Il profilo C ALEX80µ richiede una CPU Z80.");
+            AssemblerStatus = "compilazione SDCC in corso";
+            var build = await SdccBuilder.BuildAsync(request);
+            if (!build.Result.Success)
+            {
+                AssemblerStatus = "compilazione SDCC fallita";
+                var errors = ShowTextTab("Errori SDCC", string.Join(Environment.NewLine, build.Result.Messages));
+                errors.ActivateDiagnostic = row =>
+                {
+                    if (row <= 0 || row > build.Result.Messages.Count)
+                        return;
+                    var message = build.Result.Messages[row - 1];
+                    if (message.LineNumber is not { } line)
+                        return;
+                    var source = FindOpenDocument(message.FileName);
+                    if (source is null && previousDocument is not null &&
+                        OpenDocuments.Contains(previousDocument) &&
+                        previousDocument.FileName == Path.GetFileName(message.FileName))
+                        source = previousDocument;
+                    if (source is null) return;
+                    SelectedDocument = source;
+                    source.ExecutionLine = line;
+                };
+                return;
+            }
+
+            foreach (var (source, assembly) in build.SourceListings)
+            {
+                var document = source.FilePath is { } path ? FindOpenDocument(path) : previousDocument;
+                if (document?.Text == source.Text)
+                    document.GeneratedAssembly = assembly;
+            }
+
+            UpdateProjectFilePlacements(build.Result);
+            _fileBytesToWrite = build.Result.Bytes;
+            AddressHex = "0000";
+            NumBytes = build.Result.Bytes.Length.ToString();
+            CreateArray(build.Result.Bytes, 0);
+            (SaveArduinoArrayCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            AssemblerStatus = $"compilato con SDCC · {build.Result.Bytes.Length} byte da 0000";
+            var warnings = string.Join(Environment.NewLine, build.Result.Messages);
+            ShowTextTab("Listato SDCC", warnings.Length > 0
+                ? warnings + Environment.NewLine + build.Result.Listing : build.Result.Listing);
+            if (previousDocument is not null && OpenDocuments.Contains(previousDocument))
+                SelectedDocument = previousDocument;
+        }
+        catch (Exception ex)
+        {
+            AssemblerStatus = "compilazione SDCC fallita";
+            ShowTextTab("Errori SDCC", ex.Message);
+        }
+        finally
+        {
+            _cBuildInProgress = false;
+            (AssembleCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        }
     }
 
     private string CreateAssemblerStatus(BuildResult result)
@@ -684,11 +764,12 @@ public partial class MainViewModel
 
     // ---------------------------------------------------------------- schede di output
 
-    private void ShowTextTab(string fileName, string text)
+    private DocumentViewModel ShowTextTab(string fileName, string text)
     {
         var tab = new DocumentViewModel { FileName = fileName, Text = text };
         OpenDocuments.Add(tab);
         SelectedDocument = tab;
+        return tab;
     }
 
     /// <summary>

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using Alex80_IDE;
 using Alex80_IDE.Helpers;
+using Alex80_IDE.Services;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
@@ -53,6 +54,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     public ICommand NewTabCommand { get; }
+    public ICommand NewCSourceCommand { get; }
     public ICommand AssembleCommand { get; }
     public ICommand SaveArduinoArrayCommand { get; }
 
@@ -1257,10 +1259,11 @@ public partial class MainViewModel : ObservableObject
         StartSerialPortMonitoring();
         
         NewTabCommand = new RelayCommand(_ => AddNewTab());
+        NewCSourceCommand = new RelayCommand(_ => AddNewTab(cSource: true));
         OpenFileCommand = new RelayCommand(async _ => await OpenFileAsync());
         SaveFileCommand = new RelayCommand(async _ => await SaveFileAsync(), _ => SelectedDocument != null);
         SaveFileAsCommand = new RelayCommand(async _ => await SaveFileAsAsync(), _ => SelectedDocument != null);
-        AssembleCommand = new RelayCommand(_ => RunAssembler(), _ => CanAssemble());
+        AssembleCommand = new RelayCommand(async _ => await RunAssemblerAsync(), _ => CanAssemble());
         SaveArduinoArrayCommand = new RelayCommand(async _ => await SaveArduinoArrayAsync(), _ => _fileBytesToWrite is { Length: > 0 });
         ToggleAssemblerOutputCommand = new RelayCommand(_ => IsAssemblerOutputVisible = !IsAssemblerOutputVisible);
 
@@ -1499,12 +1502,12 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private void AddNewTab()
+    private void AddNewTab(bool cSource = false)
     {
         var doc = new DocumentViewModel
         {
-            FileName = "Nuovo.asm",
-            Text = ";;; Codice ASM per Alex80\n"
+            FileName = cSource ? "Nuovo.c" : "Nuovo.asm",
+            Text = cSource ? "int main(void)\n{\n    return 0;\n}\n" : ";;; Codice ASM per Alex80\n"
         };
         doc.IsDirty = true;
         OpenDocuments.Add(doc);
@@ -1517,7 +1520,7 @@ public partial class MainViewModel : ObservableObject
         {
             Filters = new List<FileDialogFilter>
             {
-                new FileDialogFilter { Name = "Assembly Z80", Extensions = { "asm", "z80", "txt" } }
+                new FileDialogFilter { Name = "Sorgenti Z80 e C", Extensions = { "asm", "z80", "txt", "c", "h", "s", "inc" } }
             },
             AllowMultiple = false
         };
@@ -1576,26 +1579,27 @@ public partial class MainViewModel : ObservableObject
 
         var file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            Title = "Salva codice assembler",
+            Title = "Salva sorgente",
             SuggestedFileName = SelectedDocument.FileName,
             ShowOverwritePrompt = true
         });
 
         if (file is not null)
         {
-            var path = EnsureAssemblyExtension(file.Path.LocalPath);
+            var extension = SdccBuilder.IsCSource(SelectedDocument.FileName) ? ".c" : ".asm";
+            var path = EnsureSourceExtension(file.Path.LocalPath, extension);
             await File.WriteAllTextAsync(path, SelectedDocument.Text);
             SelectedDocument.MarkSaved(path);
             StartWatchingDocument(SelectedDocument);
         }
     }
 
-    private static string EnsureAssemblyExtension(string filePath)
+    private static string EnsureSourceExtension(string filePath, string defaultExtension)
     {
         if (!Path.HasExtension(filePath))
-            return filePath + ".asm";
+            return filePath + defaultExtension;
 
-        foreach (var extension in new[] { ".asm", ".z80", ".txt" })
+        foreach (var extension in new[] { ".asm", ".z80", ".txt", ".c", ".h" })
         {
             while (filePath.EndsWith(extension + extension, StringComparison.OrdinalIgnoreCase))
                 filePath = filePath[..^extension.Length];
@@ -1820,12 +1824,13 @@ public partial class MainViewModel : ObservableObject
 
         var extension = Path.GetExtension(document.FileName);
         return string.Equals(extension, ".asm", StringComparison.OrdinalIgnoreCase) ||
+               SdccBuilder.IsCSource(document.FileName) ||
                string.Equals(extension, ".z80", StringComparison.OrdinalIgnoreCase) ||
                string.Equals(extension, ".inc", StringComparison.OrdinalIgnoreCase) ||
                string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase);
     }
 
-    private bool CanAssemble() => CurrentProject is not null || IsZ80Source(SelectedDocument);
+    private bool CanAssemble() => !_cBuildInProgress && (CurrentProject is not null || IsZ80Source(SelectedDocument));
 
     [RelayCommand]
     private async Task OpenCloseSerialPort()

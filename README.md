@@ -40,6 +40,37 @@ Single-clock pulses generate one pulse each. Older firmware
 keeps its previous behavior; manual-clock snapshots require updating the
 `ALEX80u_manager_terminal` example from the ALEX80u library.
 
+## C per ALEX80µ (SDCC)
+
+Il pacchetto di Alex80IDE include SDCC 4.6.0 e gli strumenti Z80. Apri
+`Examples/Hello_LEDs.c` dal pacchetto, usa **Assembla** e carica l'immagine a
+`0000h` sulla ALEX80µ. Dopo il reset, avvia il clock. La chiamata
+`printf("%c", 0xA5)` invia un byte alla porta LED e mostra `10100101`.
+Posiziona il cursore su una riga del C e usa **Mostra assembler generato** dal
+menu contestuale. Il listato completo è nella scheda **Listato SDCC**. Nella
+scheda **Errori SDCC**, un doppio clic su un errore localizzato raggiunge il
+sorgente aperto.
+
+Un progetto con almeno un file `.c` usa SDCC. Può includere header `.h`, moduli
+`.s` o `.asm` in sintassi SDAS, e blocchi `__asm … __endasm;` nei sorgenti C.
+Il profilo riserva `0000h–7FFFh` al codice, `8000h–EFFFh` ai dati e
+`F000h–FFFFh` allo stack. Il codice di avvio azzera e reinizializza le variabili
+globali prima di chiamare `main`.
+
+Per l'ingresso, includi `<alex80_stdio.h>`. `sscanf` legge da una stringa.
+`alex80_set_input` imposta la funzione che fornisce i byte a `scanf`, con
+`EOF` a fine ingresso. `scanf` legge una riga fino a 79 caratteri.
+I formati disponibili sono `%d`, `%u`, `%x`, `%c`, `%Ns` e `%%`.
+Per `%Ns` serve un buffer con almeno N+1 byte. La shield offre i LED come
+uscita. L'ingresso dipende dalla funzione fornita dal programma.
+
+La build di release crea il pacchetto per l'architettura del sistema. Su Unix
+estrai il file `.tar.gz` per mantenere i permessi degli eseguibili. Per una
+build di sviluppo, esegui `scripts/package-sdcc.sh <output> osx-arm64` su Apple
+Silicon dopo aver installato le dipendenze di build elencate nel workflow.
+`<output>` è la cartella dove risiede l'eseguibile dell'IDE. Le release
+includono l'archivio dei sorgenti SDCC e le licenze.
+
 Projects
 
 When no document is open, the center of the IDE offers **Apri un file**,

@@ -1,5 +1,10 @@
 using System;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using AvaloniaEdit.Highlighting;
+using Alex80_IDE.Services;
+using Alex80_IDE.ViewModels;
 using Avalonia.Media;
 using AvaloniaEdit;
 using AvaloniaEdit.Rendering;
@@ -28,7 +33,51 @@ public class ExecutionListingEditor : TextEditor
         set => SetValue(ExecutionBrushProperty, value);
     }
 
-    public ExecutionListingEditor() => TextArea.TextView.BackgroundRenderers.Add(new ExecutionRenderer(this));
+    public ExecutionListingEditor()
+    {
+        TextArea.TextView.BackgroundRenderers.Add(new ExecutionRenderer(this));
+        var showAssembly = new MenuItem { Header = "Mostra assembler generato" };
+        showAssembly.Click += ShowGeneratedAssembly;
+        var sourceMenu = new ContextMenu { Items = { showAssembly } };
+        DoubleTapped += (_, _) =>
+        {
+            if (DataContext is DocumentViewModel { ActivateDiagnostic: { } activate })
+                activate(TextArea.Caret.Line);
+        };
+        DataContextChanged += (_, _) =>
+        {
+            var isC = DataContext is DocumentViewModel source && SdccBuilder.IsCSource(source.FileName);
+            ContextMenu = isC ? sourceMenu : null;
+            SyntaxHighlighting = HighlightingManager.Instance.GetDefinition(isC ? "C++" : "Z80");
+        };
+    }
+
+    private void ShowGeneratedAssembly(object? sender, RoutedEventArgs args)
+    {
+        if (DataContext is not DocumentViewModel source || TopLevel.GetTopLevel(this) is not Window owner)
+            return;
+
+        var line = TextArea.Caret.Line;
+        var text = source.GeneratedAssembly is { } listing
+            ? listing.TryGetValue(line, out var instructions) ? instructions : "Il listato non associa istruzioni a questa riga."
+            : "Compila il sorgente corrente per vedere l’assembler.";
+        var window = new Window
+        {
+            Title = $"Assembler generato · {source.FileName}:{line}",
+            Width = 700,
+            Height = 300,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new TextBox
+            {
+                Text = text,
+                IsReadOnly = true,
+                AcceptsReturn = true,
+                FontFamily = FontFamily,
+                Margin = new Thickness(12)
+            }
+        };
+        window.Show(owner);
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

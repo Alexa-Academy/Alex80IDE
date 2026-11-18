@@ -1,3 +1,4 @@
+using System;
 using System.Collections.ObjectModel;
 using System.Collections.Generic;
 using Alex80_IDE.Models;
@@ -13,6 +14,9 @@ public partial class DocumentViewModel : ObservableObject
     public bool HasExecutionListing => _executionLines is { Count: > 0 };
 
     [ObservableProperty]
+    private IReadOnlyDictionary<int, string>? _generatedAssembly;
+
+    [ObservableProperty]
     private int _executionLine;
 
     public DocumentViewModel()
@@ -21,6 +25,7 @@ public partial class DocumentViewModel : ObservableObject
         {
             // Gli offset del listing valgono soltanto per il testo appena assemblato.
             _executionLines = null;
+            GeneratedAssembly = null;
             OnPropertyChanged(nameof(HasExecutionListing));
             ExecutionLine = 0;
             if (_isSyncingText)
@@ -52,6 +57,7 @@ public partial class DocumentViewModel : ObservableObject
     private string _text = string.Empty;
 
     public TextDocument EditorDocument { get; } = new();
+    internal Action<int>? ActivateDiagnostic { get; set; }
 
     partial void OnTextChanged(string? value)
     {

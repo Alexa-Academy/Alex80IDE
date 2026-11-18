@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -23,7 +24,7 @@ jobs:
             rid: osx-arm64
             artifact: Alex80IDE-macos-arm64
 
-          - os: macos-latest
+          - os: macos-15-intel
             rid: osx-x64
             artifact: Alex80IDE-macos-x64
 
@@ -42,7 +43,38 @@ jobs:
       - name: Publish
         run: dotnet publish Alex80_IDE/Alex80_IDE.csproj -c Release -r ${{ matrix.rid }} --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
 
-      - name: Upload artifact
+      - name: Build dependencies for SDCC on macOS
+        if: runner.os == 'macOS'
+        run: brew install boost texinfo
+
+      - name: Build dependencies for SDCC on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y bison flex libboost-dev texinfo
+
+      - name: Package SDCC
+        shell: bash
+        run: ./scripts/package-sdcc.sh publish ${{ matrix.rid }}
+
+      - name: Test the packaged SDCC toolchain
+        shell: bash
+        run: |
+          dotnet build AssemblerTests -c Release --no-restore -o sdcc-tests
+          cp -R publish/toolchain sdcc-tests/
+          dotnet sdcc-tests/AssemblerTests.dll --sdcc-smoke
+
+      - name: Archive Unix release
+        if: runner.os != 'Windows'
+        run: tar -czf "${{ matrix.artifact }}.tar.gz" -C publish .
+
+      - name: Upload Unix artifact
+        if: runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}.tar.gz
+
+      - name: Upload Windows artifact
+        if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}

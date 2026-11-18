@@ -42,6 +42,7 @@ public static class AppShortcuts
         var command = CommandModifier;
 
         Bind(window, Key.N, command, vm => vm.NewTabCommand);
+        Bind(window, Key.N, command | KeyModifiers.Shift, vm => vm.NewCSourceCommand);
         Bind(window, Key.O, command, vm => vm.OpenFileCommand);
         Bind(window, Key.S, command, vm => vm.SaveFileCommand);
         Bind(window, Key.S, command | KeyModifiers.Shift, vm => vm.SaveFileAsCommand);

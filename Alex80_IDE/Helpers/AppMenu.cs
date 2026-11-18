@@ -38,6 +38,7 @@ public static class AppMenu
         var menu = new NativeMenu();
 
         menu.Items.Add(Item(window, "Nuovo sorgente", vm => vm.NewTabCommand, Key.N));
+        menu.Items.Add(Item(window, "Nuovo sorgente C", vm => vm.NewCSourceCommand, Key.N, KeyModifiers.Shift));
         menu.Items.Add(Item(window, "Apri sorgente...", vm => vm.OpenFileCommand, Key.O));
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(Item(window, "Salva", vm => vm.SaveFileCommand, Key.S));

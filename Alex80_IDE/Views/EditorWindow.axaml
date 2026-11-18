@@ -80,7 +80,6 @@
                                              Foreground="{DynamicResource TextPrimaryBrush}"
                                              LineNumbersForeground="{DynamicResource TextSecondaryBrush}"
                                              SearchResultsBrush="{DynamicResource EditorSearchResultsBrush}"
-                                             SyntaxHighlighting="Z80"
                                              ShowLineNumbers="True"
                                              WordWrap="False"
                                              HorizontalScrollBarVisibility="Auto"
