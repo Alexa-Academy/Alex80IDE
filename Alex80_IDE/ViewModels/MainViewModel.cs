@@ -62,12 +62,13 @@ public partial class MainViewModel : ObservableObject
     public string BuildActionLabel => UsesCCompiler ? "Compila C" : "Assembla";
     public string BuildActionToolTip => $"{BuildActionLabel} ({CommandModifierName}+B)";
 
-    private bool UsesCCompiler => CurrentProject is { } project
+    public bool UsesCCompiler => CurrentProject is { } project
         ? project.Files.Any(SdccBuilder.IsCSource)
         : SelectedDocument is { } document && SdccBuilder.IsCSource(document.FileName);
 
     private void NotifyBuildActionChanged()
     {
+        OnPropertyChanged(nameof(UsesCCompiler));
         OnPropertyChanged(nameof(BuildActionLabel));
         OnPropertyChanged(nameof(BuildActionToolTip));
     }

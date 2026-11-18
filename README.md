@@ -47,8 +47,10 @@ Il pacchetto di Alex80IDE include SDCC 4.6.0 e gli strumenti Z80. Apri
 superiore e carica l'immagine a
 `0000h` sulla ALEX80µ. Dopo il reset, avvia il clock. La chiamata
 `printf("%c", 0xA5)` invia un byte alla porta LED e mostra `10100101`.
-Posiziona il cursore su una riga del C e usa **Mostra assembler generato** dal
-menu contestuale. Il listato completo è nella scheda **Listato SDCC**. Nella
+Fai clic sulla freccia accanto al numero di una riga C per espandere le sue
+istruzioni Z80 nell'editor. Un secondo clic richiude il blocco. Le frecce
+appaiono sulle righe con codice nel listato SDCC e si aggiornano dopo la
+compilazione. Il listato completo è nella scheda **Listato SDCC**. Nella
 scheda **Errori SDCC**, un doppio clic su un errore localizzato raggiunge il
 sorgente aperto.
 
@@ -57,6 +59,19 @@ Un progetto con almeno un file `.c` usa SDCC. Può includere header `.h`, moduli
 Il profilo riserva `0000h–7FFFh` al codice, `8000h–EFFFh` ai dati e
 `F000h–FFFFh` allo stack. Il codice di avvio azzera e reinizializza le variabili
 globali prima di chiamare `main`.
+
+**Modelli I/O** nella barra o nel menu **File** apre il driver predefinito
+**LED ALEX80µ** e un modello **Porta Z80 personalizzata**. Entrambi mostrano
+`putchar`, che SDCC chiama per ogni carattere prodotto da `printf`. La scrittura
+alla porta dichiarata con `__sfr` genera un'istruzione `OUT`. Puoi modificare
+l'indirizzo o implementare un diverso protocollo nel driver, anche usando
+assembler inline.
+
+Per usare un driver personalizzato, salvalo come sorgente `.c` e aggiungilo
+allo stesso progetto del programma. Il linker usa la `putchar` del progetto
+quando è presente. Il driver LED è disponibile come impostazione predefinita.
+Usa **Salva sorgente come modello…** e **Apri modello da file…** per conservare
+e riutilizzare le tue copie.
 
 Per l'ingresso, includi `<alex80_stdio.h>`. `sscanf` legge da una stringa.
 `alex80_set_input` imposta la funzione che fornisce i byte a `scanf`, con

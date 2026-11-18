@@ -39,6 +39,13 @@ public static class AppMenu
 
         menu.Items.Add(Item(window, "Nuovo sorgente", vm => vm.NewTabCommand, Key.N));
         menu.Items.Add(Item(window, "Nuovo sorgente C", vm => vm.NewCSourceCommand, Key.N, KeyModifiers.Shift));
+        var templates = new NativeMenu();
+        templates.Items.Add(Item(window, "LED ALEX80µ", vm => vm.OpenLedTemplateCommand));
+        templates.Items.Add(Item(window, "Porta Z80 personalizzata", vm => vm.OpenPortTemplateCommand));
+        templates.Items.Add(new NativeMenuItemSeparator());
+        templates.Items.Add(Item(window, "Apri modello da file…", vm => vm.OpenIoTemplateFileCommand));
+        templates.Items.Add(Item(window, "Salva sorgente come modello…", vm => vm.SaveIoTemplateCommand));
+        menu.Items.Add(new NativeMenuItem("Modelli I/O") { Menu = templates });
         menu.Items.Add(Item(window, "Apri sorgente...", vm => vm.OpenFileCommand, Key.O));
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(Item(window, "Salva", vm => vm.SaveFileCommand, Key.S));

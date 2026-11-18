@@ -61,6 +61,7 @@ jobs:
           dotnet build AssemblerTests -c Release --no-restore -o sdcc-tests
           cp -R publish/toolchain sdcc-tests/
           dotnet sdcc-tests/AssemblerTests.dll --sdcc-smoke
+          dotnet sdcc-tests/AssemblerTests.dll --sdcc-ui
 
       - name: Archive Unix release
         if: runner.os != 'Windows'

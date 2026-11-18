@@ -186,6 +186,14 @@ internal static class ListingExecutionTests
             vm.NewTabCommand.Execute(null);
             Check("un sorgente assembly rende disponibile Assembla", vm.BuildActionLabel == "Assembla" &&
                 vm.AssembleCommand.CanExecute(null));
+            vm.OpenLedTemplateCommand.Execute(null);
+            Check("il modello LED apre una copia modificabile di putchar",
+                vm.SelectedDocument.FileName == "io_led.c" && vm.SelectedDocument.FilePath is null &&
+                vm.SelectedDocument.Text.Contains("alex80_led_port = output", StringComparison.Ordinal));
+            vm.OpenPortTemplateCommand.Execute(null);
+            Check("il modello porta Z80 apre un sorgente con indirizzo configurabile",
+                vm.SelectedDocument.FileName == "io_port.c" &&
+                vm.SelectedDocument.Text.Contains("#define DEVICE_PORT", StringComparison.Ordinal));
         }
         finally
         {

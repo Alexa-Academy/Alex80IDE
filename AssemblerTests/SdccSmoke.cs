@@ -53,6 +53,20 @@ internal static class SdccSmoke
             return 1;
         }
 
+        var driver = new BuildSource("io_port.c", Path.Combine(folder, "io_port.c"),
+            SdccBuilder.ReadRuntime("io_port.c").Replace("0x10", "0x19", StringComparison.Ordinal));
+        var custom = await SdccBuilder.BuildAsync(new BuildRequest
+        {
+            Sources = new[] { source, header, assembly, driver }
+        });
+        if (!custom.Result.Success || custom.Result.Bytes.AsSpan().IndexOf(new byte[] { 0xD3, 0x19 }) < 0 ||
+            custom.Result.Bytes.AsSpan().IndexOf(new byte[] { 0xD3, 0x00 }) >= 0)
+        {
+            Console.Error.WriteLine("Il driver I/O del progetto deve sostituire quello dei LED.");
+            Console.Error.WriteLine(string.Join(Environment.NewLine, custom.Result.Messages));
+            return 1;
+        }
+
         var error = await SdccBuilder.BuildAsync(new BuildRequest
         {
             Sources = new[] { source with { Text = "int main(void) { invalid token; }" } }
@@ -64,7 +78,10 @@ internal static class SdccSmoke
         }
         Console.WriteLine($"OK SDCC Z80 ({result.Result.Bytes.Length} byte)");
         if (Environment.GetEnvironmentVariable("ALEX80_SDCC_TEST_IMAGE") is { Length: > 0 } path)
+        {
             File.WriteAllBytes(path, result.Result.Bytes);
+            File.WriteAllBytes(path + ".custom", custom.Result.Bytes);
+        }
         return 0;
     }
 }

@@ -1,13 +1,16 @@
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
 using AvaloniaEdit.Highlighting;
 using Alex80_IDE.Services;
 using Alex80_IDE.ViewModels;
 using Avalonia.Media;
 using AvaloniaEdit;
 using AvaloniaEdit.Rendering;
+using Avalonia.VisualTree;
 
 namespace Alex80_IDE.Controls;
 
@@ -33,50 +36,106 @@ public class ExecutionListingEditor : TextEditor
         set => SetValue(ExecutionBrushProperty, value);
     }
 
+    private readonly GeneratedAssemblyMargin _assemblyMargin;
+    private readonly MenuItem _toggleAssemblyItem;
+    private readonly ContextMenu _sourceMenu;
+    private readonly Dictionary<int, string> _expandedAssembly = new();
+    private DocumentViewModel? _source;
+
     public ExecutionListingEditor()
     {
-        TextArea.TextView.BackgroundRenderers.Add(new ExecutionRenderer(this));
-        var showAssembly = new MenuItem { Header = "Mostra assembler generato" };
-        showAssembly.Click += ShowGeneratedAssembly;
-        var sourceMenu = new ContextMenu { Items = { showAssembly } };
+        var view = TextArea.TextView;
+        view.BackgroundRenderers.Add(new ExecutionRenderer(this));
+        view.ElementGenerators.Add(new GeneratedAssemblyRows(this));
+        Options.InheritWordWrapIndentation = false;
+        Options.WordWrapIndentation = 0;
+        _assemblyMargin = new GeneratedAssemblyMargin(this) { IsVisible = false };
+        ToolTip.SetTip(_assemblyMargin, "Espandi o richiudi l’assembler generato");
+        TextArea.LeftMargins.Add(_assemblyMargin);
+
+        _toggleAssemblyItem = new MenuItem { Header = "Espandi o richiudi assembler generato" };
+        _toggleAssemblyItem.Click += (_, _) => ToggleGeneratedAssembly(TextArea.Caret.Line);
+        _sourceMenu = new ContextMenu { Items = { _toggleAssemblyItem } };
+        _sourceMenu.Opening += (_, _) => _toggleAssemblyItem.IsEnabled = HasGeneratedAssembly(TextArea.Caret.Line);
         DoubleTapped += (_, _) =>
         {
             if (DataContext is DocumentViewModel { ActivateDiagnostic: { } activate })
                 activate(TextArea.Caret.Line);
         };
-        DataContextChanged += (_, _) =>
-        {
-            var isC = DataContext is DocumentViewModel source && SdccBuilder.IsCSource(source.FileName);
-            ContextMenu = isC ? sourceMenu : null;
-            SyntaxHighlighting = HighlightingManager.Instance.GetDefinition(isC ? "C++" : "Z80");
-        };
+        DataContextChanged += (_, _) => UpdateSource(this.IsAttachedToVisualTree() ? DataContext as DocumentViewModel : null);
     }
 
-    private void ShowGeneratedAssembly(object? sender, RoutedEventArgs args)
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (DataContext is not DocumentViewModel source || TopLevel.GetTopLevel(this) is not Window owner)
-            return;
+        base.OnAttachedToVisualTree(e);
+        UpdateSource(DataContext as DocumentViewModel);
+    }
 
-        var line = TextArea.Caret.Line;
-        var text = source.GeneratedAssembly is { } listing
-            ? listing.TryGetValue(line, out var instructions) ? instructions : "Il listato non associa istruzioni a questa riga."
-            : "Compila il sorgente corrente per vedere l’assembler.";
-        var window = new Window
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        UpdateSource(null);
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void UpdateSource(DocumentViewModel? source)
+    {
+        if (ReferenceEquals(_source, source))
+            return;
+        if (_source is not null)
+            _source.PropertyChanged -= OnSourceChanged;
+        _source = source;
+        if (_source is not null)
+            _source.PropertyChanged += OnSourceChanged;
+        UpdateLanguage();
+        RefreshAssembly();
+    }
+
+    private void OnSourceChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(DocumentViewModel.FileName))
+            UpdateLanguage();
+        if (args.PropertyName is nameof(DocumentViewModel.GeneratedAssembly) or nameof(DocumentViewModel.FileName))
+            RefreshAssembly();
+    }
+
+    private void UpdateLanguage()
+    {
+        var isC = _source is not null && SdccBuilder.IsCSource(_source.FileName);
+        ContextMenu = isC ? _sourceMenu : null;
+        SyntaxHighlighting = HighlightingManager.Instance.GetDefinition(isC ? "C++" : "Z80");
+    }
+
+    private void RefreshAssembly()
+    {
+        _expandedAssembly.Clear();
+        _assemblyMargin.IsVisible = _source?.GeneratedAssembly is { Count: > 0 };
+        _assemblyMargin.InvalidateVisual();
+        TextArea.TextView.Redraw();
+    }
+
+    internal bool HasGeneratedAssembly(int line) =>
+        Document is { } document && line > 0 && line <= document.LineCount &&
+        document.GetLineByNumber(line).Length <= VisualLine.LENGTH_LIMIT &&
+        _source?.GeneratedAssembly?.ContainsKey(line) == true;
+
+    internal bool IsAssemblyExpanded(int line) => _expandedAssembly.ContainsKey(line);
+
+    internal string? GetExpandedAssembly(int line) => _expandedAssembly.GetValueOrDefault(line);
+
+    internal bool ToggleGeneratedAssembly(int line)
+    {
+        if (!HasGeneratedAssembly(line))
+            return false;
+        if (!_expandedAssembly.Remove(line))
         {
-            Title = $"Assembler generato · {source.FileName}:{line}",
-            Width = 700,
-            Height = 300,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new TextBox
-            {
-                Text = text,
-                IsReadOnly = true,
-                AcceptsReturn = true,
-                FontFamily = FontFamily,
-                Margin = new Thickness(12)
-            }
-        };
-        window.Show(owner);
+            var instructions = _source!.GeneratedAssembly![line];
+            var rows = instructions.ReplaceLineEndings("\n").Split('\n');
+            _expandedAssembly.Add(line, "\n" + string.Join("\n", rows.Select(row => "    " + row.Replace("\t", "    "))));
+        }
+        var documentLine = Document.GetLineByNumber(line);
+        TextArea.TextView.Redraw(documentLine.Offset, documentLine.TotalLength);
+        _assemblyMargin.InvalidateVisual();
+        return true;
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="11.3.2" />
     <ProjectReference Include="..\Assembler\Assembler.csproj" />
     <!-- Serve per provare ProjectBuilder, cioe' il percorso che l'IDE usa
          davvero: assemblare correttamente non basta se poi il blocco non

@@ -126,6 +126,8 @@ internal static class SdccBuilder
                 !await Run(compiler, new[] { "-mz80", "--nostdinc", "-I", standardHeaders, "-c", "-o", "leds.rel", leds }, "ALEX80µ"))
                 return Failed();
             linkerInputs.Add("crt0.rel");
+            // ASlink pulls in the default driver only when putchar is still unresolved.
+            await File.WriteAllTextAsync(Path.Combine(work.FullName, "alex80_leds.lib"), "leds.rel\n");
 
             foreach (var source in sources)
             {
@@ -158,7 +160,7 @@ internal static class SdccBuilder
 
             if (!await Run(compiler, new[] { "-mz80", "--no-std-crt0", "--nostdlib", "--code-loc", "0x0100",
                     "--data-loc", "0x8000", "-Wl-u", "-o", "program.ihx" }.Concat(linkerInputs)
-                    .Concat(new[] { "leds.rel", "-L", toolchain, "-lalex80_io", "-L", standardLibrary, "-lz80" }), "Linker SDCC"))
+                    .Concat(new[] { "-L.", "-lalex80_leds", "-L", toolchain, "-lalex80_io", "-L", standardLibrary, "-lz80" }), "Linker SDCC"))
                 return Failed();
 
             var map = await File.ReadAllTextAsync(Path.Combine(work.FullName, "program.map"));
@@ -181,13 +183,18 @@ internal static class SdccBuilder
         }
     }
 
-    private static string CopyRuntime(string directory, string name)
+    internal static string ReadRuntime(string name)
     {
         using var resource = typeof(SdccBuilder).Assembly.GetManifestResourceStream($"Alex80_IDE.Assets.SDCC.{name}")
             ?? throw new InvalidOperationException($"Risorsa SDCC mancante ({name}).");
+        using var reader = new StreamReader(resource);
+        return reader.ReadToEnd();
+    }
+
+    private static string CopyRuntime(string directory, string name)
+    {
         var path = Path.Combine(directory, name);
-        using var file = File.Create(path);
-        resource.CopyTo(file);
+        File.WriteAllText(path, ReadRuntime(name));
         return path;
     }
 

@@ -21,6 +21,9 @@
 using System.Text;
 using Konamiman.Nestor80.Assembler;
 
+if (args.Contains("--sdcc-ui"))
+    return GeneratedAssemblyEditorTests.Run();
+
 if (args.Contains("--sdcc-smoke"))
     return await SdccSmoke.RunAsync();
 
