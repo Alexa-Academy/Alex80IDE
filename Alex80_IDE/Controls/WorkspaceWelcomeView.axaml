@@ -41,19 +41,17 @@
                            Classes="caption mono" VerticalAlignment="Center" />
             </Grid>
         </Button>
-        <Button Classes="welcomeAction" Command="{Binding NewTabCommand}">
+        <Button Classes="welcomeAction">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
-                <TextBlock Text="Nuovo sorgente ASM" Classes="welcomeLabel" />
-                <TextBlock Grid.Column="1" Text="{Binding CommandModifierName, StringFormat='{}{0}+N'}"
-                           Classes="caption mono" VerticalAlignment="Center" />
+                <TextBlock Text="Nuovo" Classes="welcomeLabel" />
+                <TextBlock Grid.Column="1" Text="▾" Classes="caption" VerticalAlignment="Center" />
             </Grid>
-        </Button>
-        <Button Classes="welcomeAction" Command="{Binding NewCSourceCommand}">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="28">
-                <TextBlock Text="Nuovo sorgente C" Classes="welcomeLabel" />
-                <TextBlock Grid.Column="1" Text="{Binding CommandModifierName, StringFormat='{}{0}+Shift+N'}"
-                           Classes="caption mono" VerticalAlignment="Center" />
-            </Grid>
+            <Button.Flyout>
+                <MenuFlyout>
+                    <MenuItem Header="Sorgente assembler" Command="{Binding NewTabCommand}" />
+                    <MenuItem Header="Sorgente C" Command="{Binding NewCSourceCommand}" />
+                </MenuFlyout>
+            </Button.Flyout>
         </Button>
         <Button Classes="welcomeAction" Command="{Binding NewProjectCommand}" IsVisible="{Binding !HasProject}">
             <TextBlock Text="Crea un progetto" Classes="welcomeLabel" />

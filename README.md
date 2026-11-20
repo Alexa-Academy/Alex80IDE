@@ -43,7 +43,7 @@ keeps its previous behavior; manual-clock snapshots require updating the
 ## C per ALEX80µ (SDCC)
 
 Il pacchetto di Alex80IDE include SDCC 4.6.0 e gli strumenti Z80. Apri
-`Examples/Hello_LEDs.c` dal pacchetto o scegli **Nuovo sorgente C**. Premi **Compila C** nella barra
+`Examples/Hello_LEDs.c` dal pacchetto o scegli **File → Nuovo → Sorgente C**. Premi **Compila C** nella barra
 superiore. Il pannello **Memoria** si apre con l'indirizzo `0000h` e i byte
 pronti per **Scrivi** sulla ALEX80µ. Dopo il reset, avvia il clock. La chiamata
 `printf("%c", 0xA5)` invia un byte alla porta LED e mostra `10100101`.

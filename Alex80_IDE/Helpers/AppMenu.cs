@@ -37,8 +37,10 @@ public static class AppMenu
     {
         var menu = new NativeMenu();
 
-        menu.Items.Add(Item(window, "Nuovo sorgente", vm => vm.NewTabCommand, Key.N));
-        menu.Items.Add(Item(window, "Nuovo sorgente C", vm => vm.NewCSourceCommand, Key.N, KeyModifiers.Shift));
+        var newFile = new NativeMenu();
+        newFile.Items.Add(Item(window, "Sorgente assembler", vm => vm.NewTabCommand, Key.N));
+        newFile.Items.Add(Item(window, "Sorgente C", vm => vm.NewCSourceCommand, Key.N, KeyModifiers.Shift));
+        menu.Items.Add(new NativeMenuItem("Nuovo") { Menu = newFile });
         var templates = new NativeMenu();
         templates.Items.Add(Item(window, "LED ALEX80µ", vm => vm.OpenLedTemplateCommand));
         templates.Items.Add(Item(window, "Porta Z80 personalizzata", vm => vm.OpenPortTemplateCommand));

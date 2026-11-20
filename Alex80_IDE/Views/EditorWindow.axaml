@@ -33,10 +33,14 @@
                         Spacing="8"
                         Margin="12"
                         VerticalAlignment="Center">
-                <Button Command="{Binding NewTabCommand}" Content="Nuovo ASM"
-                        ToolTip.Tip="{Binding CommandModifierName, StringFormat='{}{0}+N'}" />
-                <Button Command="{Binding NewCSourceCommand}" Content="Nuovo C"
-                        ToolTip.Tip="{Binding CommandModifierName, StringFormat='{}{0}+Shift+N'}" />
+                <DropDownButton Content="Nuovo">
+                    <DropDownButton.Flyout>
+                        <MenuFlyout>
+                            <MenuItem Header="Sorgente assembler" Command="{Binding NewTabCommand}" />
+                            <MenuItem Header="Sorgente C" Command="{Binding NewCSourceCommand}" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
                 <Button Command="{Binding OpenFileCommand}" Content="Apri"
                         ToolTip.Tip="{Binding CommandModifierName, StringFormat='{}{0}+O'}" />
                 <Button Command="{Binding SaveFileCommand}" Content="Salva"
