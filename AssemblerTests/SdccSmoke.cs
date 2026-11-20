@@ -54,6 +54,12 @@ internal static class SdccSmoke
             return 1;
         }
 
+        var inlineInstructions = generated.Values.SelectMany(text => text.Split('\n'));
+        if (!inlineInstructions.All(row => System.Text.RegularExpressions.Regex.IsMatch(row, @"^[0-9A-Fa-f]{4} ")) ||
+            !result.Result.Listing.Contains("    0100 ", StringComparison.Ordinal) ||
+            result.Result.Listing.Contains("    00000100 ", StringComparison.Ordinal))
+            throw new InvalidOperationException("Il listato SDCC Z80 deve mostrare indirizzi a quattro cifre.");
+
         var driver = new BuildSource("io_port.c", Path.Combine(folder, "io_port.c"),
             SdccBuilder.ReadRuntime("io_port.c").Replace("0x10", "0x19", StringComparison.Ordinal));
         var custom = await SdccBuilder.BuildAsync(new BuildRequest

@@ -27,6 +27,11 @@ internal static class SdccBuilder
         @"^\s*(?<address>[0-9A-Fa-f]{4,8})\s+[0-9A-Fa-f]{2}(?=.*\[\s*\d+\])",
         RegexOptions.Compiled);
 
+    // The SDAS listing reserves eight columns for the address, even with -mz80.
+    // Narrow that field and its empty padding together so the other columns stay aligned.
+    private static readonly Regex Z80AddressPadding = new(
+        @"^ {4}(?:0000(?=[0-9A-Fa-f]{4}\s)| {4}(?= {4}))", RegexOptions.Compiled);
+
     public static bool IsCSource(string fileName) =>
         Path.GetExtension(fileName).Equals(".c", StringComparison.OrdinalIgnoreCase);
 
@@ -183,9 +188,10 @@ internal static class SdccBuilder
             foreach (var (source, (path, objectFile)) in listingInputs)
             {
                 var relocated = await File.ReadAllLinesAsync(Path.Combine(work.FullName, Path.ChangeExtension(objectFile, ".rst")));
-                sourceListings.Add(source, ReadSourceListing(relocated, path));
+                var formatted = relocated.Select(row => Z80AddressPadding.Replace(row, "    ")).ToArray();
+                sourceListings.Add(source, ReadSourceListing(formatted, path));
                 listing.AppendLine($"; {source.DisplayName}");
-                listing.AppendLine(string.Join(Environment.NewLine, relocated).Replace(path, source.DisplayName, StringComparison.Ordinal));
+                listing.AppendLine(string.Join(Environment.NewLine, formatted).Replace(path, source.DisplayName, StringComparison.Ordinal));
             }
             return new SdccBuild(new BuildResult { Bytes = bytes, Listing = listing.ToString(), Messages = messages },
                 sourceListings, map.Contains("alex80_leds.lib", StringComparison.Ordinal));
