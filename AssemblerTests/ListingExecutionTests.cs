@@ -186,14 +186,24 @@ internal static class ListingExecutionTests
             vm.NewTabCommand.Execute(null);
             Check("un sorgente assembly rende disponibile Assembla", vm.BuildActionLabel == "Assembla" &&
                 vm.AssembleCommand.CanExecute(null));
-            vm.OpenLedTemplateCommand.Execute(null);
-            Check("il modello LED apre una copia modificabile di putchar",
-                vm.SelectedDocument.FileName == "io_led.c" && vm.SelectedDocument.FilePath is null &&
-                vm.SelectedDocument.Text.Contains("alex80_led_port = output", StringComparison.Ordinal));
-            vm.OpenPortTemplateCommand.Execute(null);
-            Check("il modello porta Z80 apre un sorgente con indirizzo configurabile",
-                vm.SelectedDocument.FileName == "io_port.c" &&
+            vm.NewCSourceCommand.Execute(null);
+            var program = vm.SelectedDocument;
+            vm.SelectPortTemplateCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+            Check("scegliere il modello porta Z80 lascia selezionato il programma",
+                vm.SelectedDocument == program && vm.IoDriverLabel.Contains("io_port.c", StringComparison.Ordinal));
+            vm.OpenActiveIoDriverCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+            Check("il driver selezionato si apre come sorgente modificabile",
+                vm.SelectedDocument.FileName == "io_port.c" && !vm.SelectedDocument.IsReadOnly &&
                 vm.SelectedDocument.Text.Contains("#define DEVICE_PORT", StringComparison.Ordinal));
+            vm.CloseTabCommand.Execute(vm.SelectedDocument);
+            vm.SelectedDocument = program;
+            Check("chiudere la scheda del driver mantiene la scelta",
+                vm.IoDriverLabel.Contains("io_port.c", StringComparison.Ordinal));
+            vm.UseDefaultIoDriverCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+            vm.OpenActiveIoDriverCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+            Check("il sorgente del driver LED predefinito è consultabile",
+                vm.SelectedDocument.FileName == "io_led.c" && vm.SelectedDocument.IsReadOnly &&
+                vm.SelectedDocument.Text.Contains("alex80_led_port = output", StringComparison.Ordinal));
         }
         finally
         {

@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:global="clr-namespace:"
+             x:Class="Alex80_IDE.Controls.IoDriverSelector"
+             x:DataType="global:MainViewModel">
+    <DropDownButton Classes="tool" ToolTip.Tip="{Binding IoDriverLabel}"
+                    AutomationProperties.Name="{Binding IoDriverLabel}">
+        <TextBlock Text="{Binding IoDriverLabel}" MaxWidth="270" TextTrimming="CharacterEllipsis" />
+        <DropDownButton.Flyout>
+            <MenuFlyout>
+                <MenuItem Header="Apri sorgente del driver attivo" Command="{Binding OpenActiveIoDriverCommand}" />
+                <MenuItem Header="Usa LED ALEX80µ predefiniti" Command="{Binding UseDefaultIoDriverCommand}" />
+                <Separator />
+                <MenuItem Header="Scegli modello LED modificabile" Command="{Binding SelectLedTemplateCommand}" />
+                <MenuItem Header="Scegli modello Porta Z80" Command="{Binding SelectPortTemplateCommand}" />
+                <MenuItem Header="Scegli driver da file…" Command="{Binding SelectIoDriverFileCommand}" />
+                <MenuItem Header="Salva sorgente come modello…" Command="{Binding SaveIoTemplateCommand}" />
+            </MenuFlyout>
+        </DropDownButton.Flyout>
+    </DropDownButton>
+</UserControl>

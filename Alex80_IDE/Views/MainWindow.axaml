@@ -80,18 +80,7 @@
                             <TextBlock Text="{Binding BuildActionLabel}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Classes="tool" Content="Modelli I/O" IsVisible="{Binding UsesCCompiler}"
-                            ToolTip.Tip="{Binding IoDriverToolTip}">
-                        <Button.Flyout>
-                            <MenuFlyout>
-                                <MenuItem Header="LED ALEX80µ" Command="{Binding OpenLedTemplateCommand}" />
-                                <MenuItem Header="Porta Z80 personalizzata" Command="{Binding OpenPortTemplateCommand}" />
-                                <Separator />
-                                <MenuItem Header="Apri modello da file…" Command="{Binding OpenIoTemplateFileCommand}" />
-                                <MenuItem Header="Salva sorgente come modello…" Command="{Binding SaveIoTemplateCommand}" />
-                            </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
+                    <controls:IoDriverSelector IsVisible="{Binding UsesCCompiler}" />
                     <Button Classes="danger tool"
                             AutomationProperties.Name="Reset"
                             ToolTip.Tip="{Binding ResetToolTip}"
@@ -313,6 +302,7 @@
                                 <TabControl.ContentTemplate>
                                     <DataTemplate x:DataType="global:DocumentViewModel">
                                         <controls:ExecutionListingEditor Document="{Binding EditorDocument}"
+                                                         IsReadOnly="{Binding IsReadOnly}"
                                                          ExecutionLine="{Binding ExecutionLine}"
                                                          ExecutionBrush="{DynamicResource WarningBrush}"
                                                          FontFamily="{DynamicResource MonoFontFamily}"

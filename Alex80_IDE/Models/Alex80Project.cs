@@ -50,6 +50,10 @@ public sealed class Alex80Project
     /// <summary>Il file principale, cioè il primo a essere assemblato. È sempre il primo di <see cref="Files"/>.</summary>
     public string? MainFile { get; set; }
 
+    /// <summary>Driver C opzionale, relativo alla cartella del progetto.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? IoDriverPath { get; set; }
+
     public ProjectLinkMode LinkMode { get; set; } = ProjectLinkMode.SeparateUnits;
 
     /// <summary>Valore usato per le posizioni di memoria che nessun file riempie.</summary>
@@ -196,12 +200,14 @@ public sealed class Alex80Project
         //vanno ricalcolati, altrimenti punterebbero a file inesistenti.
         var absolutePaths = AbsoluteFilePaths.ToList();
         var absoluteMainFile = MainFile is null ? null : ToAbsolutePath(MainFile);
+        var absoluteIoDriver = string.IsNullOrWhiteSpace(IoDriverPath) ? null : ToAbsolutePath(IoDriverPath);
 
         ProjectPath = Path.GetFullPath(projectPath ?? ProjectPath
             ?? throw new InvalidOperationException("Il progetto non ha un percorso su cui essere salvato."));
 
         Files = absolutePaths.Select(ToProjectPath).ToList();
         MainFile = absoluteMainFile is null ? Files.FirstOrDefault() : ToProjectPath(absoluteMainFile);
+        IoDriverPath = absoluteIoDriver is null ? null : ToProjectPath(absoluteIoDriver);
 
         var directory = Path.GetDirectoryName(ProjectPath);
         if (!string.IsNullOrWhiteSpace(directory))

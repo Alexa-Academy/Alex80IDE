@@ -66,7 +66,7 @@ internal static class SdccSmoke
         {
             Sources = new[] { source, header, assembly, driver }
         });
-        if (!custom.Result.Success || custom.UsesLedOutput || custom.Result.Bytes.AsSpan().IndexOf(new byte[] { 0xD3, 0x19 }) < 0 ||
+        if (!custom.Result.Success || custom.OutputDriverName != driver.DisplayName || custom.Result.Bytes.AsSpan().IndexOf(new byte[] { 0xD3, 0x19 }) < 0 ||
             custom.Result.Bytes.AsSpan().IndexOf(new byte[] { 0xD3, 0x00 }) >= 0)
         {
             Console.Error.WriteLine("Il driver I/O del progetto deve sostituire quello dei LED.");
@@ -98,40 +98,51 @@ internal static class SdccSmoke
             await vm.RunAssemblerAsync();
             CheckPreparedMemory(vm, "LED ALEX80µ");
 
-            vm.OpenLedTemplateCommand.Execute(null);
+            await vm.SelectLedTemplateCommand.ExecuteAsync(null);
+            if (vm.SelectedDocument != program || !vm.IoDriverLabel.Contains("io_led.c", StringComparison.Ordinal))
+                throw new InvalidOperationException("La scelta del driver non deve aprire la sua scheda.");
+            await vm.OpenActiveIoDriverCommand.ExecuteAsync(null);
             var ledTemplate = vm.SelectedDocument;
             await vm.RunAssemblerAsync();
             CheckPreparedMemory(vm, "io_led.c");
             if (vm.SelectedDocument != ledTemplate || program.GeneratedAssembly is null || ledTemplate.GeneratedAssembly is null)
                 throw new InvalidOperationException("Il modello deve restare modificabile e produrre il listato di entrambi i sorgenti.");
 
-            vm.OpenPortTemplateCommand.Execute(null);
+            await vm.SelectPortTemplateCommand.ExecuteAsync(null);
+            vm.CloseTabCommand.Execute(ledTemplate);
+            vm.SelectedDocument = program;
             await vm.RunAssemblerAsync();
             CheckPreparedMemory(vm, "io_port.c");
-
-            vm.CloseTabCommand.Execute(program);
-            await vm.RunAssemblerAsync();
-            if (vm.AssemblerStatus != "programma C mancante" || vm.DataTable.Count != 0 ||
-                vm.SaveArduinoArrayCommand.CanExecute(null))
-                throw new InvalidOperationException("Un modello isolato deve spiegare come scegliere il programma.");
-
             var projectDirectory = Directory.CreateTempSubdirectory("alex80-io-project-");
             try
             {
                 var mainPath = Path.Combine(projectDirectory.FullName, "main.c");
                 await File.WriteAllTextAsync(mainPath, program.Text);
-                var project = new Alex80Project { Files = new List<string> { mainPath } };
-                typeof(MainViewModel).GetProperty(nameof(MainViewModel.CurrentProject))!.SetValue(vm, project);
-                vm.OpenPortTemplateCommand.Execute(null);
+                var projectPath = Path.Combine(projectDirectory.FullName, "demo.a80proj");
+                var project = new Alex80Project { ProjectPath = projectPath, Files = new List<string> { mainPath } };
+                project.Save();
+                var currentProject = typeof(MainViewModel).GetProperty(nameof(MainViewModel.CurrentProject))!;
+                currentProject.SetValue(vm, project);
+                await vm.SelectPortTemplateCommand.ExecuteAsync(null);
+                var reopened = Alex80Project.Load(projectPath);
+                if (reopened.IoDriverPath != "io_port.c")
+                    throw new InvalidOperationException("Il progetto deve conservare il driver come percorso relativo.");
+                currentProject.SetValue(vm, reopened);
+                await vm.OpenActiveIoDriverCommand.ExecuteAsync(null);
+                vm.CloseTabCommand.Execute(vm.SelectedDocument);
                 await vm.RunAssemblerAsync();
                 CheckPreparedMemory(vm, "io_port.c");
 
-                var storedDriver = Path.Combine(projectDirectory.FullName, "io_port.c");
-                await File.WriteAllTextAsync(storedDriver, vm.SelectedDocument.Text);
-                vm.SelectedDocument.MarkSaved(storedDriver);
-                project.AddFile(storedDriver);
+                reopened.AddFile(reopened.ToAbsolutePath(reopened.IoDriverPath));
                 await vm.RunAssemblerAsync();
                 CheckPreparedMemory(vm, "io_port.c");
+
+                reopened.RemoveFile(reopened.IoDriverPath);
+                await vm.UseDefaultIoDriverCommand.ExecuteAsync(null);
+                if (Alex80Project.Load(projectPath).IoDriverPath is not null)
+                    throw new InvalidOperationException("Il progetto deve conservare il ripristino del driver predefinito.");
+                await vm.RunAssemblerAsync();
+                CheckPreparedMemory(vm, "LED ALEX80µ");
             }
             finally
             {

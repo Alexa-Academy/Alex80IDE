@@ -29,10 +29,10 @@
             BorderThickness="1"
             CornerRadius="8">
         <Grid RowDefinitions="Auto,*">
-            <StackPanel Orientation="Horizontal"
-                        Spacing="8"
-                        Margin="12"
-                        VerticalAlignment="Center">
+            <WrapPanel Orientation="Horizontal"
+                       ItemSpacing="8" LineSpacing="6"
+                       Margin="12"
+                       VerticalAlignment="Center">
                 <DropDownButton Content="Nuovo">
                     <DropDownButton.Flyout>
                         <MenuFlyout>
@@ -49,8 +49,9 @@
                         ToolTip.Tip="{Binding CommandModifierName, StringFormat='{}{0}+Shift+S'}" />
                 <Button Command="{Binding AssembleCommand}" Content="{Binding BuildActionLabel}"
                         ToolTip.Tip="{Binding BuildActionToolTip}" />
+                <controls:IoDriverSelector IsVisible="{Binding UsesCCompiler}" />
                 <Button Command="{Binding SaveArduinoArrayCommand}" Content="Salva array Arduino" />
-            </StackPanel>
+            </WrapPanel>
 
             <TabControl Grid.Row="1"
                         ItemsSource="{Binding OpenDocuments}"
@@ -78,6 +79,7 @@
                     <DataTemplate x:DataType="global:DocumentViewModel">
                         <Grid RowDefinitions="*" Margin="12">
                             <controls:ExecutionListingEditor Document="{Binding EditorDocument}"
+                                             IsReadOnly="{Binding IsReadOnly}"
                                              ExecutionLine="{Binding ExecutionLine}"
                                              ExecutionBrush="{DynamicResource WarningBrush}"
                                              FontFamily="{DynamicResource MonoFontFamily}"

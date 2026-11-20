@@ -70,7 +70,7 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(UsesCCompiler));
         OnPropertyChanged(nameof(BuildActionLabel));
         OnPropertyChanged(nameof(BuildActionToolTip));
-        OnPropertyChanged(nameof(IoDriverToolTip));
+        OnPropertyChanged(nameof(IoDriverLabel));
     }
 
     /// <summary>"Cmd" su macOS, "Ctrl" altrove: serve a scrivere le scorciatoie nei tooltip.</summary>
@@ -1195,7 +1195,7 @@ public partial class MainViewModel : ObservableObject
             if (tabToClose == _executionListing) ResetListingExecution(discardListing: true);
             StopWatchingDocument(tabToClose);
             OpenDocuments.Remove(tabToClose);
-            DetachIoTemplate(tabToClose);
+
 
             foreach (var key in _listingDocuments
                          .Where(pair => pair.Value == tabToClose)
@@ -1277,7 +1277,7 @@ public partial class MainViewModel : ObservableObject
         NewTabCommand = new RelayCommand(_ => AddNewTab());
         NewCSourceCommand = new RelayCommand(_ => AddNewTab(cSource: true));
         OpenFileCommand = new RelayCommand(async _ => await OpenFileAsync());
-        SaveFileCommand = new RelayCommand(async _ => await SaveFileAsync(), _ => SelectedDocument != null);
+        SaveFileCommand = new RelayCommand(async _ => await SaveFileAsync(), _ => SelectedDocument is { IsReadOnly: false });
         SaveFileAsCommand = new RelayCommand(async _ => await SaveFileAsAsync(), _ => SelectedDocument != null);
         AssembleCommand = new RelayCommand(async _ => await RunAssemblerAsync(), _ => CanAssemble());
         SaveArduinoArrayCommand = new RelayCommand(async _ => await SaveArduinoArrayAsync(), _ => _fileBytesToWrite is { Length: > 0 });
@@ -1573,7 +1573,7 @@ public partial class MainViewModel : ObservableObject
 
     private async Task SaveFileAsync()
     {
-        if (SelectedDocument == null) return;
+        if (SelectedDocument is null || SelectedDocument.IsReadOnly) return;
 
         if (!string.IsNullOrWhiteSpace(SelectedDocument.FilePath))
         {

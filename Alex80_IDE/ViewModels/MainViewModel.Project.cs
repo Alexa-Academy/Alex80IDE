@@ -38,7 +38,7 @@ public partial class MainViewModel
         {
             ResetListingExecution(discardListing: true);
             if (_currentProject != value)
-                _projectIoTemplate = null;
+                _linkedProjectIoDriverPath = null;
             _currentProject = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasProject));
@@ -588,7 +588,8 @@ public partial class MainViewModel
         _cBuildInProgress = true;
         (AssembleCommand as RelayCommand)?.RaiseCanExecuteChanged();
         var previousDocument = SelectedDocument;
-        var ioDriver = ActiveIoTemplate;
+        var project = buildProject ? CurrentProject : null;
+        var singleProgram = buildProject ? null : GetSingleCProgram();
         ClearCBuildMemory();
         foreach (var document in OpenDocuments)
             document.GeneratedAssembly = null;
@@ -636,12 +637,18 @@ public partial class MainViewModel
             if (!MemoryTool.IsActive)
                 BottomDock.Toggle(MemoryTool);
             (SaveArduinoArrayCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            var driverName = ioDriver?.FileName ?? (build.UsesLedOutput ? "LED ALEX80µ" : null);
+            if (buildProject && ReferenceEquals(project, CurrentProject))
+                _linkedProjectIoDriverPath = build.OutputDriverPath;
+            if (singleProgram is not null)
+                singleProgram.LinkedIoDriverPath = build.OutputDriverPath;
+            NotifyBuildActionChanged();
+            var driverName = build.OutputDriverName;
             AssemblerStatus = $"compilato con SDCC · {build.Result.Bytes.Length} byte da 0000" +
                 (driverName is null ? "" : $" · I/O {driverName}");
             var warnings = string.Join(Environment.NewLine, build.Result.Messages);
-            ShowTextTab("Listato SDCC", warnings.Length > 0
-                ? warnings + Environment.NewLine + build.Result.Listing : build.Result.Listing);
+            var driverLine = driverName is null ? "" : $"; Driver I/O collegato: {driverName}{Environment.NewLine}";
+            ShowTextTab("Listato SDCC", driverLine + (warnings.Length > 0
+                ? warnings + Environment.NewLine + build.Result.Listing : build.Result.Listing));
             if (previousDocument is not null && OpenDocuments.Contains(previousDocument))
                 SelectedDocument = previousDocument;
         }
@@ -710,9 +717,8 @@ public partial class MainViewModel
             return null;
         }
 
-        if (IsCProject && _projectIoTemplate is { } driver &&
-            (driver.FilePath is null || !sources.Any(source => string.Equals(source.FilePath, driver.FilePath, StringComparison.OrdinalIgnoreCase))))
-            sources.Add(new BuildSource(driver.FileName, driver.FilePath, driver.Text));
+        if (ProjectIoDriverPath is { } driverPath && !TryAddIoDriver(sources, driverPath))
+            return null;
 
         var includeDirectories = new List<string>();
         if (project.ProjectDirectory is not null)
@@ -742,7 +748,17 @@ public partial class MainViewModel
         var settings = UserSettings.Load();
         var sources = new List<BuildSource> { new(document.FileName, document.FilePath, document.Text) };
         if (document.IoTemplate is { } driver)
-            sources.Add(new BuildSource(driver.FileName, driver.FilePath, driver.Text));
+        {
+            if (driver.FilePath is { } path && !driver.IsDirty)
+            {
+                if (!TryAddIoDriver(sources, path))
+                    return null;
+            }
+            else
+            {
+                sources.Add(new BuildSource(driver.FileName, driver.FilePath, driver.Text));
+            }
+        }
 
         return new BuildRequest
         {
@@ -759,6 +775,23 @@ public partial class MainViewModel
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList()
         };
+    }
+
+    private bool TryAddIoDriver(List<BuildSource> sources, string path)
+    {
+        if (sources.Any(source => string.Equals(source.FilePath, path, StringComparison.OrdinalIgnoreCase)))
+            return true;
+
+        if (ReadSourceText(path) is not { } text)
+        {
+            ClearCBuildMemory();
+            AssemblerStatus = "driver I/O mancante";
+            ShowTextTab("Errori SDCC", $"Impossibile leggere il driver I/O selezionato: {path}");
+            return false;
+        }
+
+        sources.Add(new BuildSource(Path.GetFileName(path), path, text));
+        return true;
     }
 
     /// <summary>Il testo del file, preso dall'editor se è aperto (così valgono anche le modifiche non salvate).</summary>

@@ -60,24 +60,20 @@ Il profilo riserva `0000h–7FFFh` al codice, `8000h–EFFFh` ai dati e
 `F000h–FFFFh` allo stack. Il codice di avvio azzera e reinizializza le variabili
 globali prima di chiamare `main`.
 
-**Modelli I/O** nella barra o nel menu **File** apre il driver predefinito
-**LED ALEX80µ** e un modello **Porta Z80 personalizzata**. Entrambi mostrano
-`putchar`, che SDCC chiama per ogni carattere prodotto da `printf`. La scrittura
-alla porta dichiarata con `__sfr` genera un'istruzione `OUT`. Puoi modificare
-l'indirizzo o implementare un diverso protocollo nel driver, anche usando
-assembler inline.
+Il selettore **I/O** accanto a **Compila C** mostra il driver scelto.
+Usa **Apri sorgente del driver attivo** per consultare la `putchar` dei LED
+o modificare un driver personalizzato. SDCC chiama `putchar` per ogni
+carattere prodotto da `printf`; una scrittura a una porta `__sfr` genera
+un'istruzione `OUT`.
 
-Apri prima il programma C o un progetto C, poi scegli un modello dal menu
-**Modelli I/O**. La copia del driver si apre nell'editor e viene compilata
-insieme al programma anche se premi **Compila C** dalla scheda del driver.
-Chiudendo la scheda disattivi il modello scelto per la sessione. Quando il
-programma usa `printf` senza una `putchar` propria, il linker collega il
-driver LED predefinito.
-
-Per conservare un driver nel progetto, salvalo come sorgente `.c` e aggiungilo
-al progetto. Il linker usa la `putchar` del progetto quando è presente.
-Usa **Salva sorgente come modello…** e **Apri modello da file…** per conservare
-e riutilizzare le tue copie.
+Puoi scegliere un modello LED modificabile, un modello per una porta Z80
+o un driver C da file. Il compilatore usa la scelta anche a scheda chiusa.
+In un progetto, un modello incluso viene copiato accanto al file
+`.a80proj`. Il progetto salva il percorso del driver scelto e lo ritrova
+alla riapertura. **Usa LED ALEX80µ predefiniti** rimuove la selezione.
+Se il progetto fornisce già una `putchar` nei suoi sorgenti, quella
+definizione ha la precedenza sul driver predefinito. Dopo la compilazione
+lo stato e il listato SDCC indicano il driver collegato.
 
 Per l'ingresso, includi `<alex80_stdio.h>`. `sscanf` legge da una stringa.
 `alex80_set_input` imposta la funzione che fornisce i byte a `scanf`, con

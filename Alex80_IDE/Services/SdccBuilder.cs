@@ -13,7 +13,12 @@ namespace Alex80_IDE.Services;
 internal sealed record SdccBuild(
     BuildResult Result,
     IReadOnlyDictionary<BuildSource, IReadOnlyDictionary<int, string>> SourceListings,
-    bool UsesLedOutput = false);
+    string? OutputDriverName = null,
+    string? OutputDriverPath = null)
+{
+    internal const string LedOutputName = "LED ALEX80µ";
+    public bool UsesLedOutput => OutputDriverName == LedOutputName;
+}
 
 internal static class SdccBuilder
 {
@@ -26,6 +31,11 @@ internal static class SdccBuilder
     private static readonly Regex Instruction = new(
         @"^\s*(?<address>[0-9A-Fa-f]{4,8})\s+[0-9A-Fa-f]{2}(?=.*\[\s*\d+\])",
         RegexOptions.Compiled);
+
+    private static readonly Regex PutcharSymbol = new(
+        @"(?m)^ +(?<address>[0-9A-Fa-f]{4,8}) +_putchar(?=\s|$)", RegexOptions.Compiled);
+    private static readonly Regex PutcharDefinition = new(
+        @"^ +(?<address>[0-9A-Fa-f]{4,8}) +\d+[ 	]+_putchar(?:::?|[ 	]*=)", RegexOptions.Compiled);
 
     // The SDAS listing reserves eight columns for the address, even with -mz80.
     // Narrow that field and its empty padding together so the other columns stay aligned.
@@ -157,7 +167,6 @@ internal static class SdccBuilder
                 {
                     success = await Run(compiler, new[] { "-mz80", "--nostdinc", "-I", standardHeaders, "-c", "-o", objectFile }
                         .Concat(includes).Append(source.Path), source.Source.DisplayName);
-                    listingInputs.Add(source.Source, (source.Path, objectFile));
                 }
                 else if (extension is ".asm" or ".s")
                 {
@@ -172,6 +181,7 @@ internal static class SdccBuilder
                 }
                 if (!success)
                     return Failed();
+                listingInputs.Add(source.Source, (source.Path, objectFile));
                 linkerInputs.Add(objectFile);
             }
 
@@ -185,16 +195,34 @@ internal static class SdccBuilder
             var bytes = ReadImage(await File.ReadAllLinesAsync(Path.Combine(work.FullName, "program.ihx")), request.FillByte);
             var listing = new StringBuilder();
             var sourceListings = new Dictionary<BuildSource, IReadOnlyDictionary<int, string>>();
+            var usesLed = map.Contains("alex80_leds.lib", StringComparison.Ordinal);
+            var putchar = PutcharSymbol.Match(map);
+            BuildSource? outputDriver = null;
             foreach (var (source, (path, objectFile)) in listingInputs)
             {
+                if (!IsCSource(source.DisplayName) && (!putchar.Success || usesLed || outputDriver is not null))
+                    continue;
                 var relocated = await File.ReadAllLinesAsync(Path.Combine(work.FullName, Path.ChangeExtension(objectFile, ".rst")));
-                var formatted = relocated.Select(row => Z80AddressPadding.Replace(row, "    ")).ToArray();
-                sourceListings.Add(source, ReadSourceListing(formatted, path));
-                listing.AppendLine($"; {source.DisplayName}");
-                listing.AppendLine(string.Join(Environment.NewLine, formatted).Replace(path, source.DisplayName, StringComparison.Ordinal));
+                if (!usesLed && putchar.Success && outputDriver is null && relocated.Any(row =>
+                {
+                    var definition = PutcharDefinition.Match(row);
+                    return definition.Success && definition.Groups["address"].Value.Equals(
+                        putchar.Groups["address"].Value, StringComparison.OrdinalIgnoreCase);
+                }))
+                    outputDriver = source;
+
+                if (IsCSource(source.DisplayName))
+                {
+                    var formatted = relocated.Select(row => Z80AddressPadding.Replace(row, "    ")).ToArray();
+                    sourceListings.Add(source, ReadSourceListing(formatted, path));
+                    listing.AppendLine($"; {source.DisplayName}");
+                    listing.AppendLine(string.Join(Environment.NewLine, formatted).Replace(path, source.DisplayName, StringComparison.Ordinal));
+                }
             }
+            var driverName = usesLed ? SdccBuild.LedOutputName :
+                outputDriver?.DisplayName ?? (putchar.Success ? "putchar del programma" : null);
             return new SdccBuild(new BuildResult { Bytes = bytes, Listing = listing.ToString(), Messages = messages },
-                sourceListings, map.Contains("alex80_leds.lib", StringComparison.Ordinal));
+                sourceListings, driverName, outputDriver?.FilePath);
         }
         finally
         {
