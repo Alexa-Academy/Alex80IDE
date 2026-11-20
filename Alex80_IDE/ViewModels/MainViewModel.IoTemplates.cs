@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Alex80_IDE.Services;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -8,6 +9,23 @@ using CommunityToolkit.Mvvm.Input;
 
 public partial class MainViewModel
 {
+    private DocumentViewModel? _projectIoTemplate;
+
+    private bool IsCProject => CurrentProject?.Files.Any(SdccBuilder.IsCSource) == true;
+
+    private DocumentViewModel? GetSingleCProgram() => SelectedDocument switch
+    {
+        { IsIoTemplate: true } driver => OpenDocuments.FirstOrDefault(document => document.IoTemplate == driver),
+        { } source when SdccBuilder.IsCSource(source.FileName) => source,
+        _ => null
+    };
+
+    private DocumentViewModel? ActiveIoTemplate => IsCProject ? _projectIoTemplate : GetSingleCProgram()?.IoTemplate;
+
+    public string IoDriverToolTip => ActiveIoTemplate is { } driver
+        ? $"Driver selezionato per la compilazione: {driver.FileName}"
+        : "Driver predefinito per printf: LED ALEX80µ";
+
     private static readonly FilePickerFileType CTemplateFile = new("Modello C") { Patterns = ["*.c"] };
 
     [RelayCommand]
@@ -18,9 +36,29 @@ public partial class MainViewModel
 
     private void OpenIoTemplate(string name, string text)
     {
-        var document = new DocumentViewModel { FileName = name, Text = text, IsDirty = true };
+        var document = new DocumentViewModel { FileName = name, Text = text, IsDirty = true, IsIoTemplate = true };
+        if (IsCProject)
+            _projectIoTemplate = document;
+        else if (GetSingleCProgram() is { } program)
+            program.IoTemplate = document;
+
+        AssemblerStatus = ActiveIoTemplate == document
+            ? $"Driver I/O selezionato: {name}"
+            : "Apri un programma C e scegli un modello I/O per usarlo nella compilazione.";
         OpenDocuments.Add(document);
         SelectedDocument = document;
+    }
+
+    private void DetachIoTemplate(DocumentViewModel document)
+    {
+        if (_projectIoTemplate == document)
+            _projectIoTemplate = null;
+        foreach (var source in OpenDocuments)
+        {
+            if (source.IoTemplate == document)
+                source.IoTemplate = null;
+        }
+        OnPropertyChanged(nameof(IoDriverToolTip));
     }
 
     private static IStorageProvider? TemplateStorage =>

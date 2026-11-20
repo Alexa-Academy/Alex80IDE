@@ -44,8 +44,8 @@ keeps its previous behavior; manual-clock snapshots require updating the
 
 Il pacchetto di Alex80IDE include SDCC 4.6.0 e gli strumenti Z80. Apri
 `Examples/Hello_LEDs.c` dal pacchetto o scegli **Nuovo sorgente C**. Premi **Compila C** nella barra
-superiore e carica l'immagine a
-`0000h` sulla ALEX80µ. Dopo il reset, avvia il clock. La chiamata
+superiore. Il pannello **Memoria** si apre con l'indirizzo `0000h` e i byte
+pronti per **Scrivi** sulla ALEX80µ. Dopo il reset, avvia il clock. La chiamata
 `printf("%c", 0xA5)` invia un byte alla porta LED e mostra `10100101`.
 Fai clic sulla freccia accanto al numero di una riga C per espandere le sue
 istruzioni Z80 nell'editor. Un secondo clic richiude il blocco. Le frecce
@@ -67,9 +67,15 @@ alla porta dichiarata con `__sfr` genera un'istruzione `OUT`. Puoi modificare
 l'indirizzo o implementare un diverso protocollo nel driver, anche usando
 assembler inline.
 
-Per usare un driver personalizzato, salvalo come sorgente `.c` e aggiungilo
-allo stesso progetto del programma. Il linker usa la `putchar` del progetto
-quando è presente. Il driver LED è disponibile come impostazione predefinita.
+Apri prima il programma C o un progetto C, poi scegli un modello dal menu
+**Modelli I/O**. La copia del driver si apre nell'editor e viene compilata
+insieme al programma anche se premi **Compila C** dalla scheda del driver.
+Chiudendo la scheda disattivi il modello scelto per la sessione. Quando il
+programma usa `printf` senza una `putchar` propria, il linker collega il
+driver LED predefinito.
+
+Per conservare un driver nel progetto, salvalo come sorgente `.c` e aggiungilo
+al progetto. Il linker usa la `putchar` del progetto quando è presente.
 Usa **Salva sorgente come modello…** e **Apri modello da file…** per conservare
 e riutilizzare le tue copie.
 

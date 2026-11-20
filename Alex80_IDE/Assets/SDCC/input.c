@@ -7,13 +7,11 @@
 
 static int (*input_reader)(void);
 
-void alex80_set_input(int (*read_byte)(void))
-{
+void alex80_set_input(int (*read_byte)(void)) {
     input_reader = read_byte;
 }
 
-static int scan(const char *text, const char *format, va_list arguments)
-{
+static int scan(const char *text, const char *format, va_list arguments) {
     int assigned = 0;
     while (*format) {
         char specifier = *format++;
@@ -85,8 +83,7 @@ static int scan(const char *text, const char *format, va_list arguments)
     return assigned;
 }
 
-int sscanf(const char *text, const char *format, ...)
-{
+int sscanf(const char *text, const char *format, ...) {
     va_list arguments;
     va_start(arguments, format);
     int assigned = scan(text, format, arguments);
@@ -94,8 +91,7 @@ int sscanf(const char *text, const char *format, ...)
     return assigned;
 }
 
-int scanf(const char *format, ...)
-{
+int scanf(const char *format, ...) {
     if (!input_reader)
         return EOF;
 

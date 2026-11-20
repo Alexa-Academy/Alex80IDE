@@ -4,8 +4,7 @@
 __sfr __at (0x00) alex80_led_port;
 
 /* SDCC printf calls putchar once for every formatted character. */
-int putchar(int value)
-{
+int putchar(int value) {
     unsigned char output = (unsigned char)value;
     alex80_led_port = output; /* SDCC generates OUT for an __sfr write. */
     return output;

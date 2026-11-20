@@ -57,6 +57,8 @@ public partial class DocumentViewModel : ObservableObject
     private string _text = string.Empty;
 
     public TextDocument EditorDocument { get; } = new();
+    internal bool IsIoTemplate { get; init; }
+    internal DocumentViewModel? IoTemplate { get; set; }
     internal Action<int>? ActivateDiagnostic { get; set; }
 
     partial void OnTextChanged(string? value)

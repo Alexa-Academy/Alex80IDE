@@ -62,15 +62,15 @@ public partial class MainViewModel : ObservableObject
     public string BuildActionLabel => UsesCCompiler ? "Compila C" : "Assembla";
     public string BuildActionToolTip => $"{BuildActionLabel} ({CommandModifierName}+B)";
 
-    public bool UsesCCompiler => CurrentProject is { } project
-        ? project.Files.Any(SdccBuilder.IsCSource)
-        : SelectedDocument is { } document && SdccBuilder.IsCSource(document.FileName);
+    public bool UsesCCompiler => IsCProject ||
+        SelectedDocument is { } document && SdccBuilder.IsCSource(document.FileName);
 
     private void NotifyBuildActionChanged()
     {
         OnPropertyChanged(nameof(UsesCCompiler));
         OnPropertyChanged(nameof(BuildActionLabel));
         OnPropertyChanged(nameof(BuildActionToolTip));
+        OnPropertyChanged(nameof(IoDriverToolTip));
     }
 
     /// <summary>"Cmd" su macOS, "Ctrl" altrove: serve a scrivere le scorciatoie nei tooltip.</summary>
@@ -1048,9 +1048,9 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanReachBoard))]
     private void WriteMemory()
     {
+        if (_fileBytesToWrite is not { Length: > 0 }) return;
         InvalidateInstruction();
-        if (_fileBytesToWrite == null) return;
-        
+
         uint writeStart = ParseAddressField(DefaultStartAdd);
 
         _serialManager.WriteData(_fileBytesToWrite, writeStart);
@@ -1195,6 +1195,7 @@ public partial class MainViewModel : ObservableObject
             if (tabToClose == _executionListing) ResetListingExecution(discardListing: true);
             StopWatchingDocument(tabToClose);
             OpenDocuments.Remove(tabToClose);
+            DetachIoTemplate(tabToClose);
 
             foreach (var key in _listingDocuments
                          .Where(pair => pair.Value == tabToClose)
@@ -1522,7 +1523,7 @@ public partial class MainViewModel : ObservableObject
         var doc = new DocumentViewModel
         {
             FileName = cSource ? "Nuovo.c" : "Nuovo.asm",
-            Text = cSource ? "int main(void)\n{\n    return 0;\n}\n" : ";;; Codice ASM per Alex80\n"
+            Text = cSource ? "int main(void) {\n    return 0;\n}\n" : ";;; Codice ASM per Alex80\n"
         };
         doc.IsDirty = true;
         OpenDocuments.Add(doc);

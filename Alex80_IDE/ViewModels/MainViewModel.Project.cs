@@ -37,6 +37,8 @@ public partial class MainViewModel
         private set
         {
             ResetListingExecution(discardListing: true);
+            if (_currentProject != value)
+                _projectIoTemplate = null;
             _currentProject = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasProject));
@@ -509,10 +511,19 @@ public partial class MainViewModel
     /// Assembla il progetto aperto (tutti i file, uniti in un'unica immagine di memoria)
     /// oppure, se non c'è nessun progetto, il solo sorgente selezionato.
     /// </summary>
-    private async Task RunAssemblerAsync()
+    internal async Task RunAssemblerAsync()
     {
         if (_cBuildInProgress) return;
-        var request = CurrentProject is not null ? CreateProjectBuildRequest() : CreateSingleFileBuildRequest();
+        var buildProject = CurrentProject is not null && (IsCProject || !UsesCCompiler);
+        if (!buildProject && SelectedDocument is { IsIoTemplate: true } && GetSingleCProgram() is null)
+        {
+            ClearCBuildMemory();
+            AssemblerStatus = "programma C mancante";
+            ShowTextTab("Errori SDCC", "Il modello I/O implementa putchar. Apri un programma con main, quindi scegli il modello da quella scheda.");
+            return;
+        }
+
+        var request = buildProject ? CreateProjectBuildRequest() : CreateSingleFileBuildRequest();
         if (request is null)
         {
             return;
@@ -522,7 +533,7 @@ public partial class MainViewModel
 
         if (request.Sources.Any(source => SdccBuilder.IsCSource(source.DisplayName)))
         {
-            await RunSdccAsync(request);
+            await RunSdccAsync(request, buildProject);
             return;
         }
 
@@ -552,25 +563,33 @@ public partial class MainViewModel
         AssemblerStatus = CreateAssemblerStatus(result) + CpuMismatchSuffix;
         (SaveArduinoArrayCommand as RelayCommand)?.RaiseCanExecuteChanged();
 
-        _ = Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            AddressHex = result.FirstAddress.ToString(UseWideAddresses ? "X6" : "X4");
-            NumBytes = result.Bytes.Length.ToString();
-            // Niente cast a ushort: con l'eZ80 l'indirizzo e' a 24 bit e
-            // FFF000h diventerebbe F000h.
-            CreateArray(result.Bytes, (uint)result.FirstAddress);
-        });
+        _ = Dispatcher.UIThread.InvokeAsync(() => ShowBuildMemory(result));
 
         ShowListing(result.Listing);
     }
 
-    private async Task RunSdccAsync(BuildRequest request)
+    private void ShowBuildMemory(BuildResult result)
+    {
+        AddressHex = result.FirstAddress.ToString(UseWideAddresses ? "X6" : "X4");
+        NumBytes = result.Bytes.Length.ToString();
+        CreateArray(result.Bytes, (uint)result.FirstAddress);
+    }
+
+    private void ClearCBuildMemory()
+    {
+        _fileBytesToWrite = Array.Empty<byte>();
+        DataTable.Clear();
+        NumBytes = "0";
+        (SaveArduinoArrayCommand as RelayCommand)?.RaiseCanExecuteChanged();
+    }
+
+    private async Task RunSdccAsync(BuildRequest request, bool buildProject)
     {
         _cBuildInProgress = true;
         (AssembleCommand as RelayCommand)?.RaiseCanExecuteChanged();
         var previousDocument = SelectedDocument;
-        _fileBytesToWrite = Array.Empty<byte>();
-        (SaveArduinoArrayCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        var ioDriver = ActiveIoTemplate;
+        ClearCBuildMemory();
         foreach (var document in OpenDocuments)
             document.GeneratedAssembly = null;
 
@@ -591,11 +610,9 @@ public partial class MainViewModel
                     var message = build.Result.Messages[row - 1];
                     if (message.LineNumber is not { } line)
                         return;
-                    var source = FindOpenDocument(message.FileName);
-                    if (source is null && previousDocument is not null &&
-                        OpenDocuments.Contains(previousDocument) &&
-                        previousDocument.FileName == Path.GetFileName(message.FileName))
-                        source = previousDocument;
+                    var source = FindOpenDocument(message.FileName) ??
+                        OpenDocuments.FirstOrDefault(document => document.FilePath is null &&
+                            document.FileName == Path.GetFileName(message.FileName));
                     if (source is null) return;
                     SelectedDocument = source;
                     source.ExecutionLine = line;
@@ -605,18 +622,23 @@ public partial class MainViewModel
 
             foreach (var (source, assembly) in build.SourceListings)
             {
-                var document = source.FilePath is { } path ? FindOpenDocument(path) : previousDocument;
+                var document = source.FilePath is { } path ? FindOpenDocument(path) :
+                    OpenDocuments.FirstOrDefault(candidate => candidate.FilePath is null &&
+                        candidate.FileName == source.DisplayName && candidate.Text == source.Text);
                 if (document?.Text == source.Text)
                     document.GeneratedAssembly = assembly;
             }
 
-            UpdateProjectFilePlacements(build.Result);
+            if (buildProject)
+                UpdateProjectFilePlacements(build.Result);
             _fileBytesToWrite = build.Result.Bytes;
-            AddressHex = "0000";
-            NumBytes = build.Result.Bytes.Length.ToString();
-            CreateArray(build.Result.Bytes, 0);
+            ShowBuildMemory(build.Result);
+            if (!MemoryTool.IsActive)
+                BottomDock.Toggle(MemoryTool);
             (SaveArduinoArrayCommand as RelayCommand)?.RaiseCanExecuteChanged();
-            AssemblerStatus = $"compilato con SDCC · {build.Result.Bytes.Length} byte da 0000";
+            var driverName = ioDriver?.FileName ?? (build.UsesLedOutput ? "LED ALEX80µ" : null);
+            AssemblerStatus = $"compilato con SDCC · {build.Result.Bytes.Length} byte da 0000" +
+                (driverName is null ? "" : $" · I/O {driverName}");
             var warnings = string.Join(Environment.NewLine, build.Result.Messages);
             ShowTextTab("Listato SDCC", warnings.Length > 0
                 ? warnings + Environment.NewLine + build.Result.Listing : build.Result.Listing);
@@ -688,6 +710,10 @@ public partial class MainViewModel
             return null;
         }
 
+        if (IsCProject && _projectIoTemplate is { } driver &&
+            (driver.FilePath is null || !sources.Any(source => string.Equals(source.FilePath, driver.FilePath, StringComparison.OrdinalIgnoreCase))))
+            sources.Add(new BuildSource(driver.FileName, driver.FilePath, driver.Text));
+
         var includeDirectories = new List<string>();
         if (project.ProjectDirectory is not null)
         {
@@ -712,12 +738,15 @@ public partial class MainViewModel
             return null;
         }
 
-        var document = SelectedDocument;
+        var document = GetSingleCProgram() ?? SelectedDocument;
         var settings = UserSettings.Load();
+        var sources = new List<BuildSource> { new(document.FileName, document.FilePath, document.Text) };
+        if (document.IoTemplate is { } driver)
+            sources.Add(new BuildSource(driver.FileName, driver.FilePath, driver.Text));
 
         return new BuildRequest
         {
-            Sources = new[] { new BuildSource(document.FileName, document.FilePath, document.Text) },
+            Sources = sources,
             LinkMode = ProjectLinkMode.SeparateUnits,
             FillByte = settings.FillByte,
             TasmCompatibility = settings.TasmCompatibility,

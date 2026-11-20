@@ -12,7 +12,8 @@ namespace Alex80_IDE.Services;
 
 internal sealed record SdccBuild(
     BuildResult Result,
-    IReadOnlyDictionary<BuildSource, IReadOnlyDictionary<int, string>> SourceListings);
+    IReadOnlyDictionary<BuildSource, IReadOnlyDictionary<int, string>> SourceListings,
+    bool UsesLedOutput = false);
 
 internal static class SdccBuilder
 {
@@ -45,9 +46,14 @@ internal static class SdccBuilder
         {
             var staging = Path.Combine(work.FullName, "sources");
             var volumes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var sources = request.Sources.Select(source =>
+            var sources = request.Sources.Select((source, sourceIndex) =>
             {
                 var path = Path.GetFullPath(source.FilePath ?? source.DisplayName);
+                if (source.FilePath is null)
+                {
+                    var unsaved = Path.Combine(staging, "unsaved", sourceIndex.ToString(CultureInfo.InvariantCulture), source.DisplayName);
+                    return (Source: source, Path: unsaved, Original: path);
+                }
                 var volume = Path.GetPathRoot(path)!;
                 if (!volumes.TryGetValue(volume, out var index))
                     volumes.Add(volume, index = volumes.Count);
@@ -106,6 +112,12 @@ internal static class SdccBuilder
                 while (reader.ReadLine() is { } line)
                 {
                     if (string.IsNullOrWhiteSpace(line)) continue;
+                    if (line.Contains("Undefined Global _main ", StringComparison.Ordinal))
+                    {
+                        messages.Add(new BuildMessage(label, null, false,
+                            "Manca main(). Compila un programma C che definisce main insieme all’eventuale driver I/O."));
+                        continue;
+                    }
                     var match = Diagnostic.Match(line);
                     messages.Add(match.Success
                         ? new BuildMessage(match.Groups["file"].Value,
@@ -175,7 +187,8 @@ internal static class SdccBuilder
                 listing.AppendLine($"; {source.DisplayName}");
                 listing.AppendLine(string.Join(Environment.NewLine, relocated).Replace(path, source.DisplayName, StringComparison.Ordinal));
             }
-            return new SdccBuild(new BuildResult { Bytes = bytes, Listing = listing.ToString(), Messages = messages }, sourceListings);
+            return new SdccBuild(new BuildResult { Bytes = bytes, Listing = listing.ToString(), Messages = messages },
+                sourceListings, map.Contains("alex80_leds.lib", StringComparison.Ordinal));
         }
         finally
         {

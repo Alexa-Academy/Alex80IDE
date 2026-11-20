@@ -80,7 +80,8 @@
                             <TextBlock Text="{Binding BuildActionLabel}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Classes="tool" Content="Modelli I/O" IsVisible="{Binding UsesCCompiler}">
+                    <Button Classes="tool" Content="Modelli I/O" IsVisible="{Binding UsesCCompiler}"
+                            ToolTip.Tip="{Binding IoDriverToolTip}">
                         <Button.Flyout>
                             <MenuFlyout>
                                 <MenuItem Header="LED ALEX80µ" Command="{Binding OpenLedTemplateCommand}" />
