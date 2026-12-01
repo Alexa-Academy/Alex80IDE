@@ -79,7 +79,9 @@ case "$target" in
         mkdir -p "$toolchain/lib"
         cp -R "$scratch/install/include" "$toolchain/"
         cp -R "$scratch/install/lib/z80" "$toolchain/lib/"
-        cp -R "$scratch/install/libexec" "$toolchain/"
+        if [[ -d "$scratch/install/libexec" ]]; then
+            cp -R "$scratch/install/libexec" "$toolchain/"
+        fi
         ;;
     *)
         echo "Pacchetto SDCC non definito per $target" >&2
