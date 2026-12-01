@@ -49,7 +49,7 @@ Le note storiche sul lavoro già svolto rimangono in [NOTE-DI-LAVORO.md](NOTE-DI
 | ID | Funzionalità | Stato | Dipendenze |
 |---|---|---|---|
 | DID-01 | Contratti comuni ed esempi didattici | Pianificata | — |
-| C-01 | Compilazione C per Z80 con SDCC | Pianificata | DID-01 |
+| C-01 | Compilazione C per Z80 con SDCC | In corso | DID-01 |
 | C-02 | Runtime e profili delle schede Z80 | Pianificata | C-01 |
 | C-03 | Espansione C → assembler nell'editor | Pianificata | C-01; C-02 per le prove sulla scheda |
 | TIM-01 | Vista Timing dei log esistenti | Pianificata | DID-01 |
@@ -120,7 +120,7 @@ con l'assembler dell'IDE.
 
 - [ ] Eseguire una prova tecnica su generazione di codice, artefatti di debug,
   listing rilocati e associazione sorgente/indirizzi dopo il collegamento.
-- [ ] Scegliere e documentare una versione SDCC validata per Z80.
+- [x] Scegliere e documentare una versione SDCC validata per Z80 (4.6.0).
 - [ ] Aggiungere percorso configurabile e verifica della toolchain esterna.
 - [ ] Eseguire la compilazione in modo asincrono, con annullamento e raccolta
   degli errori navigabili verso file e riga.
@@ -138,6 +138,13 @@ con l'assembler dell'IDE.
 
 **Criterio di completamento:** un programma C compila dall'IDE, produce
 diagnostica navigabile e genera un'immagine utilizzabile dal caricamento esistente.
+
+Il 1 dicembre 2026 è stato verificato localmente il pacchetto macOS ARM64
+costruito dal commit `1bcc0e2`. Dopo l'estrazione in un percorso con spazi,
+macOS ha avviato l'eseguibile autosufficiente. I test SDCC hanno compilato e
+collegato il programma di prova con la toolchain inclusa e hanno verificato
+l'espansione nell'editor. Resta da verificare l'artefatto generato da GitHub
+Actions e completare la validazione sulle altre piattaforme della matrice.
 
 ## C-02 — Runtime e profili delle schede Z80
 
