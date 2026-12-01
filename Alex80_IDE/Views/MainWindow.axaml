@@ -69,9 +69,9 @@
                     <controls:BoardToolbarView VerticalAlignment="Center" />
                 </StackPanel>
 
-                <!-- I comandi seguono il clock anche quando la barra va a capo. -->
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="0,2">
                     <Border Classes="separator" Margin="10,0" />
+                    <controls:IoDriverSelector IsVisible="{Binding UsesCCompiler}" />
                     <Button Command="{Binding AssembleCommand}" Classes="tool"
                             AutomationProperties.Name="{Binding BuildActionLabel}"
                             ToolTip.Tip="{Binding BuildActionToolTip}">
@@ -79,48 +79,6 @@
                             <PathIcon Classes="btnIcon" Data="{DynamicResource AssembleIconData}" />
                             <TextBlock Text="{Binding BuildActionLabel}" VerticalAlignment="Center" />
                         </StackPanel>
-                    </Button>
-                    <controls:IoDriverSelector IsVisible="{Binding UsesCCompiler}" />
-                    <Button Classes="danger tool"
-                            AutomationProperties.Name="Reset"
-                            ToolTip.Tip="{Binding ResetToolTip}"
-                            Command="{Binding ResetCommand}"
-                            IsEnabled="{Binding CanReset}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Classes="btnIcon" Data="{DynamicResource ResetIconData}" />
-                            <TextBlock Text="Reset" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <!-- Z80 invia NMI; eZ80 carica il PC e avvia tramite ZDI. -->
-                    <Button Classes="tool"
-                            Content="{Binding RunButtonText}"
-                            Command="{Binding RunCommand}"
-                            IsEnabled="{Binding CanRun}"
-                            ToolTip.Tip="{Binding RunToolTip}" />
-                    <Button Classes="iconOnly"
-                            Command="{Binding ToggleBreakCommand}"
-                            IsVisible="{Binding IsEz80Context}"
-                            IsEnabled="{Binding IsBoardConnected}"
-                            ToolTip.Tip="{Binding BreakButtonToolTip}">
-                        <PathIcon Classes="btnIcon"
-                                  Data="{Binding BreakButtonIconKey, Converter={StaticResource ResourceKeyConverter}}" />
-                    </Button>
-                    <Button Classes="tool"
-                            AutomationProperties.Name="Avanza un'istruzione"
-                            ToolTip.Tip="{Binding StepToolTip}"
-                            Command="{Binding StepCommand}"
-                            IsEnabled="{Binding IsBoardConnected}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Classes="btnIcon" Data="{DynamicResource StepIconData}" />
-                            <TextBlock Text="1 istruzione" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <Button Classes="iconOnly"
-                            Command="{Binding StopInstructionClockCommand}"
-                            IsVisible="{Binding IsInstructionClockRunning}"
-                            AutomationProperties.Name="Ferma avanzamento"
-                            ToolTip.Tip="Ferma avanzamento al termine dell'impulso in corso">
-                        <PathIcon Classes="btnIcon" Data="{DynamicResource StopIconData}" />
                     </Button>
                 </StackPanel>
             </WrapPanel>

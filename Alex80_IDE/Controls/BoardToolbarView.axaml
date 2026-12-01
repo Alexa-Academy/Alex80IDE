@@ -24,6 +24,50 @@
                           ToolTip.Tip="Acceso: Arduino pilota il reset. Spento: il pin RESET della shield è in ingresso e il pulsante Reset è disabilitato. Il firmware aggiornato salva la scelta in EEPROM. Con reset esterno, riavvia la CPU dall’hardware dopo aver cambiato sorgente di clock o memoria; rilascia il reset prima di tornare al controllo da Arduino." />
         </StackPanel>
 
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Button Classes="danger tool"
+                    AutomationProperties.Name="Reset"
+                    ToolTip.Tip="{Binding ResetToolTip}"
+                    Command="{Binding ResetCommand}"
+                    IsEnabled="{Binding CanReset}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Classes="btnIcon" Data="{DynamicResource ResetIconData}" />
+                    <TextBlock Text="Reset" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <!-- Z80 invia NMI; eZ80 carica il PC e avvia tramite ZDI. -->
+            <Button Classes="tool"
+                    Content="{Binding RunButtonText}"
+                    Command="{Binding RunCommand}"
+                    IsEnabled="{Binding CanRun}"
+                    ToolTip.Tip="{Binding RunToolTip}" />
+            <Button Classes="tool"
+                    AutomationProperties.Name="Avanza un'istruzione"
+                    ToolTip.Tip="{Binding StepToolTip}"
+                    Command="{Binding StepCommand}"
+                    IsEnabled="{Binding IsBoardConnected}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Classes="btnIcon" Data="{DynamicResource StepIconData}" />
+                    <TextBlock Text="1 istruzione" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <Button Classes="iconOnly"
+                    Command="{Binding StopInstructionClockCommand}"
+                    IsVisible="{Binding IsInstructionClockRunning}"
+                    AutomationProperties.Name="Ferma avanzamento"
+                    ToolTip.Tip="Ferma avanzamento al termine dell'impulso in corso">
+                <PathIcon Classes="btnIcon" Data="{DynamicResource StopIconData}" />
+            </Button>
+            <Button Classes="iconOnly"
+                    Command="{Binding ToggleBreakCommand}"
+                    IsVisible="{Binding IsEz80Context}"
+                    IsEnabled="{Binding IsBoardConnected}"
+                    ToolTip.Tip="{Binding BreakButtonToolTip}">
+                <PathIcon Classes="btnIcon"
+                          Data="{Binding BreakButtonIconKey, Converter={StaticResource ResourceKeyConverter}}" />
+            </Button>
+        </StackPanel>
+
         <StackPanel Orientation="Horizontal" Spacing="6"
                     IsEnabled="{Binding CanControlClock}">
             <TextBox x:Name="ClockFrequencyBox"

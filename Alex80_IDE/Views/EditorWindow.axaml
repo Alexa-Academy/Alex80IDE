@@ -47,9 +47,11 @@
                         ToolTip.Tip="{Binding CommandModifierName, StringFormat='{}{0}+S'}" />
                 <Button Command="{Binding SaveFileAsCommand}" Content="Salva con nome"
                         ToolTip.Tip="{Binding CommandModifierName, StringFormat='{}{0}+Shift+S'}" />
-                <Button Command="{Binding AssembleCommand}" Content="{Binding BuildActionLabel}"
-                        ToolTip.Tip="{Binding BuildActionToolTip}" />
-                <controls:IoDriverSelector IsVisible="{Binding UsesCCompiler}" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <controls:IoDriverSelector IsVisible="{Binding UsesCCompiler}" />
+                    <Button Command="{Binding AssembleCommand}" Content="{Binding BuildActionLabel}"
+                            ToolTip.Tip="{Binding BuildActionToolTip}" />
+                </StackPanel>
                 <Button Command="{Binding SaveArduinoArrayCommand}" Content="Salva array Arduino" />
             </WrapPanel>
 

@@ -376,6 +376,7 @@ l'identificazione dei log e del firmware realmente usati sulla scheda.
 |---|---|---|
 | 2026-10-28 | Creazione della roadmap didattica e del registro per le funzionalità future | Analisi del codice IDE e firmware; nessuna implementazione o prova hardware delle nuove funzionalità |
 | 2026-10-29 | Aggiunta CPU-01 e piano della vista interna Z80 | Analisi di stepping, trace, decoder, finestre e firmware; consultazione manuale Zilog; sola pianificazione |
+| 2026-12-01 | Verifica di `printf` con il driver LED su ALEX80µ | Uscita sui LED confermata dall’utente sulla scheda fisica |
 
 ## Modello per le funzionalità future
 
